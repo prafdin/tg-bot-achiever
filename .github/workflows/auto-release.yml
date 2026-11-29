@@ -1,0 +1,78 @@
+name: Propose or complete release
+
+on:
+  workflow_run:
+    workflows: [Test and build image]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+  pull-requests: write
+  packages: write
+
+concurrency:
+  group: app-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check current main
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$head" == "$BUILD_SHA" ]]; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Propose or create release
+        if: steps.current.outputs.ready == 'true'
+        uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+      - name: Find release for this build
+        if: always()
+        id: selected
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          version=$(git show "$BUILD_SHA:pyproject.toml" | python3 -c 'import sys,tomllib; print(tomllib.loads(sys.stdin.read())["project"]["version"])')
+          tag="v$version"
+          if release_response=$(gh api --include "repos/$GITHUB_REPOSITORY/releases/tags/$tag" 2>&1); then
+            git fetch --tags origin
+            tag_sha=$(git rev-parse --verify "$tag^{commit}")
+            if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq release.json; then
+              run_id=$(bash .github/scripts/select-release-run.sh "$version" "$tag_sha")
+              echo 'ready=true' >> "$GITHUB_OUTPUT"
+              echo "version=$version" >> "$GITHUB_OUTPUT"
+              echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+            fi
+          elif [[ ${release_response%%$'\n'*} =~ ^HTTP/[0-9.]+[[:space:]]404[[:space:]] ]]; then
+            echo "Релиз $tag ещё не опубликован."
+          else
+            printf '%s\n' "$release_response" >&2
+            exit 1
+          fi
+      - name: Attach tested image to release
+        if: always() && steps.selected.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.selected.outputs.version }}
+          RUN_ID: ${{ steps.selected.outputs.run_id }}
+        run: bash .github/scripts/release.sh

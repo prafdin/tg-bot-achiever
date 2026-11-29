@@ -54,16 +54,20 @@ jobs:
         run: |
           version=$(git show "$BUILD_SHA:pyproject.toml" | python3 -c 'import sys,tomllib; print(tomllib.loads(sys.stdin.read())["project"]["version"])')
           tag="v$version"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if release_response=$(gh api --include "repos/$GITHUB_REPOSITORY/releases/tags/$tag" 2>&1); then
             git fetch --tags origin
             tag_sha=$(git rev-parse --verify "$tag^{commit}")
             if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq release.json; then
-              run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$tag_sha&branch=main&status=success&per_page=100" |
-                jq -er --arg repository "$GITHUB_REPOSITORY" '[.workflow_runs[] | select(.conclusion == "success" and .head_branch == "main" and .head_repository.full_name == $repository) | .id] | min // error("No successful main build for release tag")')
+              run_id=$(bash .github/scripts/select-release-run.sh "$version" "$tag_sha")
               echo 'ready=true' >> "$GITHUB_OUTPUT"
               echo "version=$version" >> "$GITHUB_OUTPUT"
               echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
             fi
+          elif [[ ${release_response%%$'\n'*} =~ ^HTTP/[0-9.]+[[:space:]]404[[:space:]] ]]; then
+            echo "Релиз $tag ещё не опубликован."
+          else
+            printf '%s\n' "$release_response" >&2
+            exit 1
           fi
       - name: Attach tested image to release
         if: always() && steps.selected.outputs.ready == 'true'

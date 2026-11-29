@@ -32,10 +32,10 @@
 
 ### Task 2: Complete the GitHub Release with the tested image
 
-**Files:** `.github/scripts/release.sh`, release workflow/tests as needed.
+**Files:** `.github/scripts/release.sh`, `.github/scripts/select-release-run.sh`, release workflow/tests as needed.
 
 - [ ] Write a failing test for a GitHub Release that exists without `release.json`.
-- [ ] Make the script fetch tags created during the release workflow, verify the existing tag and upload `release.json` when absent; keep idempotent handling when present. Reconcile the asset on a rerun even when Release Please no longer reports a newly created release, selecting the first successful build by the tag commit SHA so retries keep the same image digest.
+- [ ] Make the script fetch tags created during the release workflow, verify the existing tag and upload `release.json` when absent; keep idempotent handling when present. Reconcile the asset on a rerun even when Release Please no longer reports a newly created release; if a versioned image tag exists, recover its source run ID from the OCI label, otherwise select the first successful build for the tag commit SHA.
 - [ ] Preserve digest and image label verification and refuse conflicting release data.
 - [ ] Run shell syntax and behavioral tests; verify the live release has `release.json` and the image tag points to the tested digest.
 

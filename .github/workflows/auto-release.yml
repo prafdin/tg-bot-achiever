@@ -6,6 +6,7 @@ on:
     types: [completed]
 
 permissions:
+  actions: read
   contents: write
   pull-requests: write
   packages: write
@@ -56,9 +57,12 @@ jobs:
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             git fetch --tags origin
             tag_sha=$(git rev-parse --verify "$tag^{commit}")
-            if [[ "$tag_sha" == "$BUILD_SHA" ]]; then
+            if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq release.json; then
+              run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$tag_sha&branch=main&status=success&per_page=100" |
+                jq -er --arg repository "$GITHUB_REPOSITORY" '[.workflow_runs[] | select(.conclusion == "success" and .head_branch == "main" and .head_repository.full_name == $repository) | .id] | max // error("No successful main build for release tag")')
               echo 'ready=true' >> "$GITHUB_OUTPUT"
               echo "version=$version" >> "$GITHUB_OUTPUT"
+              echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
             fi
           fi
       - name: Attach tested image to release
@@ -66,5 +70,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.selected.outputs.version }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ID: ${{ steps.selected.outputs.run_id }}
         run: bash .github/scripts/release.sh

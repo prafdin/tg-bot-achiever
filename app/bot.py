@@ -120,12 +120,15 @@ async def digest_text(settings, telegram, day, groups):
 
     size = sum(len(heading) + 2 for heading in headings)
     names = {}
+    configured_names = getattr(settings, "participant_names", {})
     sections = []
     for group, heading in zip(groups, headings, strict=True):
         lines = [heading]
         for position, user_id in enumerate(group.user_ids):
             if user_id not in names:
-                names[user_id] = await get_member_name(telegram, settings.chat_id, user_id) or "Участник чата"
+                names[user_id] = (configured_names.get(user_id)
+                                  or await get_member_name(telegram, settings.chat_id, user_id)
+                                  or "Участник чата")
             line = f"• {escape(names[user_id])}"
             if size + len(line) + 1 > 3900:
                 lines.append(f"… и ещё {len(group.user_ids) - position}")

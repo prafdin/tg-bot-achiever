@@ -56,6 +56,26 @@ def test_daily_digest(tmp_path):
     assert "reply_markup" not in payload
 
 
+def test_daily_digest_uses_configured_name_when_telegram_lookup_fails(tmp_path):
+    store = Store(tmp_path / "app.db")
+    config = SimpleNamespace(chat_id=1, public_url="https://example.test",
+                             participant_names={2: "Аня <&>"})
+    store.set_consent(2, True, 1)
+    for number in range(10):
+        store.record_message(1, number, 2, 2)
+    sent = []
+
+    async def telegram(method, **data):
+        if method == "getChatMember":
+            raise TelegramError("имя недоступно")
+        sent.append(data["text"])
+
+    asyncio.run(run_daily(config, store, telegram, "2026-11-26", checked_at=3))
+    assert len(sent) == 1
+    assert "• Аня &lt;&amp;&gt;" in sent[0]
+    assert "Участник чата" not in sent[0]
+
+
 def test_digest_survives_failed_delivery(tmp_path):
     path = tmp_path / "app.db"
     store = Store(path)

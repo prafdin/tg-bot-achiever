@@ -4,7 +4,7 @@
 
 **Goal:** Propose version bumps automatically, publish a verifiable GitHub Release after the corresponding main build succeeds, and keep both deployments manual and release based.
 
-**Architecture:** Release Please opens a version PR from Conventional Commits and creates the GitHub Release after its merge. The existing build workflow first tests and publishes the exact image, then Release Please runs and the release script attaches `release.json` and the versioned GHCR tag. Both environments use the same version and pinned image through the existing deployment handler. No workflow invokes deployment.
+**Architecture:** Release Please opens a version PR from Conventional Commits and creates the GitHub Release after its merge. A separate workflow starts only after a successful main build has completed; it runs Release Please and reconciles the GitHub Release with `release.json` and the versioned GHCR tag. Both environments use the same version and pinned image through the existing deployment handler. No workflow invokes deployment.
 
 **Tech Stack:** GitHub Actions, Release Please v4 pinned by commit SHA, GH CLI, Bash, Python 3, Docker/GHCR.
 
@@ -22,11 +22,11 @@
 
 ### Task 1: Automatic version PR and release after build
 
-**Files:** `.github/workflows/build.yml`, `release-please-config.json`, `.release-please-manifest.json`, `README.md`.
+**Files:** `.github/workflows/auto-release.yml`, `release-please-config.json`, `.release-please-manifest.json`, `README.md`.
 
-- [ ] Add a pinned Release Please action after the successful main image publication with `contents: write` and `pull-requests: write`.
+- [ ] Add a pinned Release Please action in a workflow triggered by completion of a successful main build, with `contents: write` and `pull-requests: write`.
 - [ ] Configure the Python strategy to update `pyproject.toml` and generate a version PR from Conventional Commits, bootstrapped at `0.5.2`.
-- [ ] Ensure only a successful main build can create a release and no step invokes deployment.
+- [ ] Ensure only a completed successful main build can create a release and no step invokes deployment.
 - [ ] Document `fix:`/`feat:` commit naming, version PR review, automatic Release and manual deployment order.
 - [ ] Verify workflow syntax and inspect the first live version PR.
 
@@ -35,7 +35,7 @@
 **Files:** `.github/scripts/release.sh`, release workflow/tests as needed.
 
 - [ ] Write a failing test for a GitHub Release that exists without `release.json`.
-- [ ] Make the script fetch tags created during the same workflow, verify the existing tag and upload `release.json` when absent; keep idempotent handling when present.
+- [ ] Make the script fetch tags created during the release workflow, verify the existing tag and upload `release.json` when absent; keep idempotent handling when present. Reconcile the asset on a rerun even when Release Please no longer reports a newly created release.
 - [ ] Preserve digest and image label verification and refuse conflicting release data.
 - [ ] Run shell syntax and behavioral tests; verify the live release has `release.json` and the image tag points to the tested digest.
 

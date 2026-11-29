@@ -15,7 +15,7 @@ achiever.example.org {
 }
 ```
 
-5. Возьмите ID успешной сборки ветки `main` и подставьте его вместо `RUN_ID`. Выполните команды в каталоге проекта на сервере.
+5. Для самостоятельного запуска возьмите ID успешной сборки ветки `main` и подставьте его вместо `RUN_ID`. Выполните команды в каталоге проекта на сервере.
 
 ```sh
 docker pull ghcr.io/prafdin/tg-bot-achiever:build-RUN_ID
@@ -49,7 +49,8 @@ ACHIEVER_ENV_FILE=.env.example docker compose config -q
 
 ## Выпуск версии
 
-1. Обновите `version` в `pyproject.toml` и дождитесь успешной сборки `main`.
-2. Выкатите сборку на стейдж по `RUN_ID` и проверьте её.
-3. Запустите [Release](https://github.com/prafdin/tg-bot-achiever/actions/workflows/release.yml) с версией из `pyproject.toml` и тем же `RUN_ID`. Workflow публикует Git-тег `vMAJOR.MINOR.PATCH`, GitHub Release с `release.json` и тег GHCR `MAJOR.MINOR.PATCH` для исходного дайджеста.
-4. Для ручной выкладки в прод используйте номер опубликованной версии в репозитории деплоя.
+1. Пишите сообщения коммитов в формате Conventional Commits: `fix:` повышает patch, `feat:` — minor, `!` или `BREAKING CHANGE` — major. После успешной сборки `main` Release Please автоматически предложит PR с новой версией в `pyproject.toml` и обновлением журнала изменений.
+2. Проверьте и слейте PR с версией. Сборка `main` проверит код и опубликует образ. Затем автоматически появятся Git-тег `vMAJOR.MINOR.PATCH`, GitHub Release с `release.json` и тег GHCR `MAJOR.MINOR.PATCH`, закреплённый за тем же дайджестом образа.
+3. В репозитории деплоя вручную запустите `Deploy bot` для `stage` с номером опубликованной версии. После проверки стейджа отдельным ручным запуском того же workflow выкатите `prod`.
+
+Workflow [Release](https://github.com/prafdin/tg-bot-achiever/actions/workflows/release.yml) остаётся для ручного восстановления выпуска по версии и ID успешной сборки; он проверяет совпадение версии, коммита и образа. Ни создание релиза, ни сборка не запускают выкладку автоматически.

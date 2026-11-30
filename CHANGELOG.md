@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.0](https://github.com/prafdin/tg-bot-achiever/compare/v0.6.0...v0.7.0) (2026-11-30)
+
+
+### Features
+
+* add manual group achievements ([6844507](https://github.com/prafdin/tg-bot-achiever/commit/6844507bdd9ba8d084afcb6f14e455226ca33552))
+
+
+### Documentation
+
+* align deployment rule with release workflow ([9eeb80d](https://github.com/prafdin/tg-bot-achiever/commit/9eeb80d142ccd8a3393562238df64b376bf73a06))
+
 ## [0.6.0](https://github.com/prafdin/tg-bot-achiever/compare/v0.5.2...v0.6.0) (2026-11-29)
 
 

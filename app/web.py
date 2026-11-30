@@ -93,6 +93,10 @@ def create_app(settings, store, lifespan=None):
             if silence_history:
                 current.append(silence_history[-1])
                 history.extend(silence_history)
+            for group_award in store.group_awards_for_user(identity):
+                award = {"name": group_award.name, "path": group_award.path, "day": group_award.day}
+                current.append(award)
+                history.append(award)
             context.update(current=current, history=sorted(history, key=lambda item: item["day"], reverse=True),
                            enabled=enabled, paused=getattr(settings, "paused", False))
         if own_profile:
@@ -138,7 +142,8 @@ def create_app(settings, store, lifespan=None):
     async def achievement(request):
         headers = {"Cache-Control": "no-store"}
         slug = request.path_params["slug"]
-        if slug not in ACHIEVEMENT_PATHS:
+        group_award = store.group_award(slug)
+        if slug not in ACHIEVEMENT_PATHS and group_award is None:
             return PlainTextResponse("Ачивка не найдена.", status_code=404, headers=headers)
         if slug == LEGACY_SILENCE_SLUG:
             return RedirectResponse(ACHIEVEMENT_PATHS[slug], status_code=303, headers=headers)
@@ -156,7 +161,10 @@ def create_app(settings, store, lifespan=None):
             if identity in settings.allowed_ids
         ]
         holders.sort(key=lambda holder: holder["name"].casefold())
-        if slug in SILENCE_BY_SLUG:
+        if group_award:
+            detail = {"award_name": group_award.name, "description": group_award.description,
+                      "criterion": "Общая ачивка участников"}
+        elif slug in SILENCE_BY_SLUG:
             _, tier = SILENCE_BY_SLUG[slug]
             unit = "сутки" if tier.days == 1 else "суток"
             detail = {"award_name": tier.name, "description": tier.description,
@@ -189,7 +197,7 @@ def create_app(settings, store, lifespan=None):
     async def login(request):
         request.session.clear()
         slug = request.query_params.get("achievement")
-        if slug in ACHIEVEMENT_PATHS:
+        if slug in ACHIEVEMENT_PATHS or store.group_award(slug):
             request.session["achievement"] = slug
         try:
             return await request.app.state.telegram.authorize_redirect(
@@ -218,7 +226,11 @@ def create_app(settings, store, lifespan=None):
             return PlainTextResponse("Не удалось проверить ответ Telegram.", status_code=400)
         except httpx.HTTPError:
             return PlainTextResponse("Вход временно недоступен.", status_code=502)
-        destination = ACHIEVEMENT_PATHS.get(request.session.get("achievement"), "/")
+        requested_slug = request.session.get("achievement")
+        destination = ACHIEVEMENT_PATHS.get(requested_slug)
+        if destination is None:
+            group_award = store.group_award(requested_slug) if requested_slug else None
+            destination = group_award.path if group_award else "/"
         request.session.clear()
         if type(identity) is str:
             identity = allowed_ids_by_text.get(identity)

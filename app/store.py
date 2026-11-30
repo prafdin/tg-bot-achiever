@@ -1,5 +1,6 @@
 import sqlite3
 import time
+from datetime import date, timedelta
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from itertools import groupby
@@ -73,6 +74,19 @@ class AwardBatch:
     series_position: SeriesPosition | None = None
 
 
+@dataclass(frozen=True)
+class GroupAward:
+    slug: str
+    name: str
+    description: str
+    day: str
+    user_ids: tuple[int, ...]
+
+    @property
+    def path(self):
+        return f"/achievements/{self.slug}"
+
+
 class Store:
     def __init__(self, path):
         self.path = path
@@ -111,6 +125,14 @@ class Store:
                 );
                 CREATE TABLE IF NOT EXISTS elephant_awards (
                     user_id INTEGER PRIMARY KEY, day TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS group_awards (
+                    slug TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL,
+                    day TEXT NOT NULL, digest_day TEXT NOT NULL, digest_sent INTEGER NOT NULL DEFAULT 0
+                );
+                CREATE TABLE IF NOT EXISTS group_award_members (
+                    slug TEXT NOT NULL REFERENCES group_awards(slug), user_id INTEGER NOT NULL,
+                    PRIMARY KEY (slug, user_id)
                 );
             """)
             # Include regular messages recorded by older versions, even after a rollback.
@@ -220,7 +242,8 @@ class Store:
                        ORDER BY changed_at DESC LIMIT 1) = 1
             """, (local_date, REACTION_AWARD_COUNT))
             awarded += reactions.rowcount
-            if not awarded:
+            group_pending = db.execute("SELECT 1 FROM group_awards WHERE digest_day = ? AND digest_sent = 0 LIMIT 1", (local_date,)).fetchone()
+            if not awarded and not group_pending:
                 db.execute("UPDATE daily SET sent = 1 WHERE day = ?", (local_date,))
             return awarded
 
@@ -254,6 +277,51 @@ class Store:
                                  "ORDER BY changed_at DESC LIMIT 1", (user_id,)).fetchone()
             award = db.execute("SELECT day FROM awards WHERE user_id = ?", (user_id,)).fetchone()
             return bool(consent and consent[0]), award[0] if award else None
+
+    def apply_group_award(self, slug, name, description, user_ids, day):
+        members = tuple(sorted(user_ids))
+        with self.transaction() as db:
+            db.execute("BEGIN IMMEDIATE")
+            existing = self._group_award(db, slug)
+            if existing:
+                if (existing.name, existing.description, existing.user_ids) != (name, description, members):
+                    raise ValueError("Уже выданную групповую ачивку нельзя изменять")
+                return False
+            sent = db.execute("SELECT sent FROM daily WHERE day = ?", (day,)).fetchone()
+            digest_day = (date.fromisoformat(day) + timedelta(days=1)).isoformat() if sent and sent[0] else day
+            db.execute("INSERT INTO group_awards (slug, name, description, day, digest_day) VALUES (?, ?, ?, ?, ?)",
+                       (slug, name, description, day, digest_day))
+            db.executemany("INSERT INTO group_award_members VALUES (?, ?)",
+                           ((slug, user_id) for user_id in members))
+            return True
+
+    @staticmethod
+    def _group_award(db, slug):
+        row = db.execute("SELECT slug, name, description, day FROM group_awards WHERE slug = ?", (slug,)).fetchone()
+        if row is None:
+            return None
+        members = tuple(user_id for user_id, in db.execute(
+            "SELECT user_id FROM group_award_members WHERE slug = ? ORDER BY user_id", (slug,)))
+        return GroupAward(*row, members)
+
+    def group_award(self, slug):
+        with self.transaction() as db:
+            return self._group_award(db, slug)
+
+    def group_awards_for_user(self, user_id):
+        with self.transaction() as db:
+            slugs = [slug for slug, in db.execute(
+                "SELECT slug FROM group_award_members WHERE user_id = ? ORDER BY slug", (user_id,))]
+            return [self._group_award(db, slug) for slug in slugs]
+
+    def group_digest_sent(self, slug):
+        with self.transaction() as db:
+            row = db.execute("SELECT digest_sent FROM group_awards WHERE slug = ?", (slug,)).fetchone()
+            return bool(row and row[0])
+
+    def mark_group_digest_sent(self, slug):
+        with self.transaction() as db:
+            db.execute("UPDATE group_awards SET digest_sent = 1 WHERE slug = ?", (slug,))
 
     def silence_history(self, user_id):
         with self.transaction() as db:
@@ -293,6 +361,9 @@ class Store:
                 return db.execute(
                     "SELECT user_id, day FROM awards ORDER BY user_id",
                 ).fetchall()
+            if self._group_award(db, slug):
+                return db.execute("""SELECT user_id, day FROM group_award_members
+                                    JOIN group_awards USING (slug) WHERE slug = ? ORDER BY user_id""", (slug,)).fetchall()
             return []
 
     def achievement_discovered(self, slug=AWARD_SLUG):
@@ -305,7 +376,8 @@ class Store:
                 return db.execute("SELECT 1 FROM reaction_awards LIMIT 1").fetchone() is not None
             if slug == ELEPHANT_AWARD_SLUG:
                 return db.execute("SELECT 1 FROM elephant_awards LIMIT 1").fetchone() is not None
-            return slug == AWARD_SLUG and db.execute("SELECT 1 FROM awards LIMIT 1").fetchone() is not None
+            return (self._group_award(db, slug) is not None or
+                    slug == AWARD_SLUG and db.execute("SELECT 1 FROM awards LIMIT 1").fetchone() is not None)
 
     def pending_digest(self):
         with self.transaction() as db:
@@ -336,8 +408,13 @@ class Store:
                 achievement = SILENCE_TIERS[tier - 1]
                 groups.append(AwardBatch(achievement.name, achievement.path, [user_id for _, user_id in members],
                                          SERIES_BY_SLUG.get(achievement.slug)))
+            for slug, name in db.execute("SELECT slug, name FROM group_awards WHERE digest_day = ? AND digest_sent = 0 ORDER BY slug", (day,)):
+                member_ids = [user_id for user_id, in db.execute(
+                    "SELECT user_id FROM group_award_members WHERE slug = ? ORDER BY user_id", (slug,))]
+                groups.append(AwardBatch(name, f"/achievements/{slug}", member_ids))
             return day, groups
 
     def mark_digest_sent(self, local_date):
         with self.transaction() as db:
             db.execute("UPDATE daily SET sent = 1 WHERE day = ?", (local_date,))
+            db.execute("UPDATE group_awards SET digest_sent = 1 WHERE digest_day = ?", (local_date,))

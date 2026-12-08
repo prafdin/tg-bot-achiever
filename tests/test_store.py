@@ -102,8 +102,18 @@ def test_tiktoker_counts_distinct_link_messages_and_awards_once(tmp_path):
     assert not store.record_message(1, 50, 2, 4, count_for_message_award=False,
                                     telegram_message=video_message)
     store.set_consent(2, True, 5)
+    second_url = "https://instagram.com/reel/xyz"
+    multi_link_message = {
+        "text": f"{url} {second_url}",
+        "entities": [
+            {"type": "url", "offset": 0, "length": len(url)},
+            {"type": "url", "offset": len(url) + 1, "length": len(second_url)},
+        ],
+    }
     assert store.record_message(1, 50, 2, 6, count_for_message_award=False,
-                                telegram_message=video_message)
+                                telegram_message=multi_link_message)
+    with store.transaction() as db:
+        assert db.execute("SELECT COUNT(*) FROM short_video_messages WHERE user_id = 2").fetchone() == (50,)
     assert store.award_daily("2026-12-09", checked_at=6) == 1
     assert store.tiktoker_award_day(2) == "2026-12-09"
     assert store.achievement_discovered("tiktoker")

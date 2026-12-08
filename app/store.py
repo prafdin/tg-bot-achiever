@@ -177,7 +177,12 @@ class Store:
             ).rowcount:
                 return False
             text = telegram_message.get("text") if telegram_message else None
-            text_letter_count = sum(text.count(letter) for letter in "zZvV") if isinstance(text, str) else 0
+            entities = telegram_message.get("entities", ()) if telegram_message else ()
+            has_link = any(entity.get("type") in {"url", "text_link"} for entity in entities)
+            text_letter_count = (
+                sum(text.count(letter) for letter in "zZvV")
+                if isinstance(text, str) and not has_link else 0
+            )
             if text_letter_count:
                 db.execute("""
                     INSERT INTO elephant_letter_counts VALUES (?, ?)

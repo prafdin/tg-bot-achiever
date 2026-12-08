@@ -156,7 +156,7 @@ def test_opened_achievements_include_group_awards_and_thumbnail_placeholders(tmp
         assert 'src="https://storage.yandexcloud.net/achievements.prafdin.space/joined-the-conversation-cdn.webp"' in page.text
         assert 'src="https://storage.yandexcloud.net/achievements.prafdin.space/500-err.webp"' in page.text
         assert 'class="thumbnail-placeholder"' in page.text
-        assert page.text.count('class="thumbnail-placeholder"') == 2
+        assert page.text.count('class="thumbnail-placeholder"') == 1
         assert 'href="/achievements"' in client.get("/achievements/shared-trip").text
 
 
@@ -355,6 +355,11 @@ def test_first_silence_achievement_replaces_the_previous_drafts(tmp_path):
         assert "<h1>Ща придумаю</h1>" in page.text
         assert "Сутки думал, что написать в чат. Не придумал." in page.text
         assert "За 1 сутки тишины" in page.text
+        image = "https://storage.yandexcloud.net/achievements.prafdin.space/chimpanzee.webp"
+        assert f'src="{image}"' in page.text
+        assert 'alt="Шимпанзе задумался над печатной машинкой"' in page.text
+        assert 'width="1254" height="1254"' in page.text
+        assert f'src="{image}"' in client.get("/achievements").text
         assert "Ступени серии" not in page.text
         assert "Числится живым" not in page.text
         assert client.get("/achievements/listed-as-alive").url.path == first

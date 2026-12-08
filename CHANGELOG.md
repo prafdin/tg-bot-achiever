@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/prafdin/tg-bot-achiever/compare/v0.7.0...v0.8.0) (2026-12-08)
+
+
+### Features
+
+* add Internal Server Error achievement for 500 messages ([#4](https://github.com/prafdin/tg-bot-achiever/issues/4)) ([b75177b](https://github.com/prafdin/tg-bot-achiever/commit/b75177bd4cf6c11aa30d72250e41e20d5d4e4d2c))
+
 ## [0.7.0](https://github.com/prafdin/tg-bot-achiever/compare/v0.6.0...v0.7.0) (2026-11-30)
 
 

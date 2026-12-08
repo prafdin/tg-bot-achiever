@@ -10,12 +10,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
-from app.store import AWARD_SLUG, ELEPHANT_AWARD_SLUG, REACTION_AWARD_SLUG, SILENCE_TIERS, Store
+from app.store import AWARD_SLUG, ELEPHANT_AWARD_SLUG, ERROR_AWARD_SLUG, REACTION_AWARD_SLUG, SILENCE_TIERS, Store
 from app.store import AwardBatch
 from app.bot import Telegram, digest_text
 import httpx2 as httpx
 
-RESERVED = {AWARD_SLUG, ELEPHANT_AWARD_SLUG, REACTION_AWARD_SLUG,
+RESERVED = {AWARD_SLUG, ELEPHANT_AWARD_SLUG, ERROR_AWARD_SLUG, REACTION_AWARD_SLUG,
             'listed-as-alive', *(tier.slug for tier in SILENCE_TIERS)}
 
 

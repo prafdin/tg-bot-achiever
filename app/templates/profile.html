@@ -18,7 +18,7 @@
 <body>
 <main>
 {% if identity is not none %}
-    <nav><a href="/participants">Участники</a>{% if not own_profile %} · <a href="/">Мой профиль</a>{% endif %}</nav>
+    <nav><a href="/participants">Участники</a> · <a href="/achievements">Открытые ачивки</a>{% if not own_profile %} · <a href="/">Мой профиль</a>{% endif %}</nav>
     <h1>{{ "Мои ачивки" if own_profile else participant_name }}</h1>
     <section>
         <h2>Актуальные ачивки</h2>

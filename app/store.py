@@ -334,6 +334,10 @@ class Store:
                 "SELECT slug FROM group_award_members WHERE user_id = ? ORDER BY slug", (user_id,))]
             return [self._group_award(db, slug) for slug in slugs]
 
+    def discovered_group_awards(self):
+        with self.transaction() as db:
+            return db.execute("SELECT slug, name FROM group_awards").fetchall()
+
     def group_digest_sent(self, slug):
         with self.transaction() as db:
             row = db.execute("SELECT digest_sent FROM group_awards WHERE slug = ?", (slug,)).fetchone()

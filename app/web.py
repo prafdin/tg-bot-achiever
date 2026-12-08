@@ -40,6 +40,20 @@ ACHIEVEMENT_NAMES = {
     ERROR_AWARD_SLUG: ERROR_AWARD_NAME,
     **{tier.slug: tier.name for tier in SILENCE_TIERS},
 }
+ACHIEVEMENT_IMAGES = {
+    AWARD_SLUG: {
+        "image_url": "https://storage.yandexcloud.net/achievements.prafdin.space/joined-the-conversation-cdn.webp",
+        "image_alt": "Улыбающийся человек протягивает обёртку с числом 10",
+        "image_width": 1280,
+        "image_height": 720,
+    },
+    ERROR_AWARD_SLUG: {
+        "image_url": "https://storage.yandexcloud.net/achievements.prafdin.space/500-err.webp",
+        "image_alt": "500 Internal Server Error",
+        "image_width": 480,
+        "image_height": 109,
+    },
+}
 
 
 def create_app(settings, store, lifespan=None):
@@ -135,6 +149,24 @@ def create_app(settings, store, lifespan=None):
             "members": members, "viewer": viewer,
         }, headers=headers)
 
+    async def opened_achievements(request):
+        headers = {"Cache-Control": "no-store"}
+        if user_id(request) is None:
+            return RedirectResponse("/login", status_code=303, headers=headers)
+        awards = [
+            {"name": name, "path": ACHIEVEMENT_PATHS[slug],
+             "image_url": ACHIEVEMENT_IMAGES.get(slug, {}).get("image_url")}
+            for slug, name in ACHIEVEMENT_NAMES.items()
+            if store.achievement_discovered(slug)
+        ]
+        awards.extend(
+            {"name": name, "path": f"/achievements/{slug}",
+             "image_url": ACHIEVEMENT_IMAGES.get(slug, {}).get("image_url")}
+            for slug, name in store.discovered_group_awards()
+        )
+        awards.sort(key=lambda award: (award["name"].casefold(), award["path"]))
+        return templates.TemplateResponse(request, "opened_achievements.html", {"awards": awards}, headers=headers)
+
     async def participant_profile(request):
         viewer = user_id(request)
         headers = {"Cache-Control": "no-store"}
@@ -191,18 +223,11 @@ def create_app(settings, store, lifespan=None):
                 "award_name": ERROR_AWARD_NAME,
                 "description": "Допизделся до 500 сообщений",
                 "criterion": f"За {ERROR_AWARD_MESSAGE_COUNT} учтённых сообщений",
-                "image_url": "https://storage.yandexcloud.net/achievements.prafdin.space/500-err.webp",
-                "image_alt": "500 Internal Server Error",
-                "image_width": 480,
-                "image_height": 109,
             }
         else:
             detail = {"award_name": AWARD_NAME, "description": "Продуктивность под угрозой",
-                      "criterion": f"За {AWARD_MESSAGE_COUNT} учтённых сообщений",
-                      "image_url": "https://storage.yandexcloud.net/achievements.prafdin.space/joined-the-conversation-cdn.webp",
-                      "image_alt": "Улыбающийся человек протягивает обёртку с числом 10",
-                      "image_width": 1280,
-                      "image_height": 720}
+                      "criterion": f"За {AWARD_MESSAGE_COUNT} учтённых сообщений"}
+        detail.update(ACHIEVEMENT_IMAGES.get(slug, {}))
         position = SERIES_BY_SLUG.get(slug)
         detail["holders"] = holders
         if position:
@@ -277,7 +302,8 @@ def create_app(settings, store, lifespan=None):
         return RedirectResponse("/", status_code=303)
 
     app = Starlette(lifespan=lifespan, routes=[
-        Route("/", profile), Route("/achievements/{slug}", achievement), Route("/login", login),
+        Route("/", profile), Route("/achievements", opened_achievements),
+        Route("/achievements/{slug}", achievement), Route("/login", login),
         Route("/data-policy", data_policy), Route("/favicon.png", favicon),
         Route("/participants", participants), Route("/participants/{identity:int}", participant_profile),
         Route("/auth/callback", callback),

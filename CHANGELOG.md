@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/prafdin/tg-bot-achiever/compare/v0.11.1...v0.12.0) (2026-12-08)
+
+
+### Features
+
+* add Tiktoker achievement for short video links ([#14](https://github.com/prafdin/tg-bot-achiever/issues/14)) ([ca0c030](https://github.com/prafdin/tg-bot-achiever/commit/ca0c0300c6b9fd5cb735e7e9fb0c762d5139fee3))
+
 ## [0.11.1](https://github.com/prafdin/tg-bot-achiever/compare/v0.11.0...v0.11.1) (2026-12-08)
 
 

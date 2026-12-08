@@ -69,6 +69,24 @@ def test_500_message_award_reuses_existing_count_and_is_given_once(tmp_path):
     assert store.error_award_day(2) == "2026-12-04"
 
 
+def test_elephant_ignores_messages_with_links(tmp_path):
+    store = Store(tmp_path / "app.db")
+    store.set_consent(2, True, 1)
+    messages = [
+        {"text": "https://zv.example/zv", "entities": [{"type": "url", "offset": 0, "length": 21}]},
+        {"text": "zv ссылка", "entities": [{"type": "text_link", "offset": 3, "length": 6,
+                                                    "url": "https://example.com"}]},
+        {"text": "zv https://example.com", "entities": [{"type": "url", "offset": 3,
+                                                          "length": 19}]},
+        {"text": "zv 🐘", "entities": []},
+    ]
+    for message_id, message in enumerate(messages, 1):
+        assert store.record_message(1, message_id, 2, 2, telegram_message=message)
+    with store.transaction() as db:
+        assert db.execute("SELECT count FROM elephant_letter_counts WHERE user_id = 2").fetchone() == (2,)
+        assert db.execute("SELECT COUNT(*) FROM messages WHERE user_id = 2").fetchone() == (4,)
+
+
 def test_silence_progress_survives_messages_and_restart(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "SILENCE_TIERS", tuple(
         SilenceTier(days, f"Test tier {days}", f"test-{days}", "")

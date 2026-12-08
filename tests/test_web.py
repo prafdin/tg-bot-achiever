@@ -99,6 +99,38 @@ def test_achievement_deep_link_after_first_award(tmp_path):
         assert client.get("/login?achievement=//example.org").url.path == "/"
 
 
+def test_internal_server_error_page_shows_500_image_and_both_profile_awards(tmp_path):
+    store = Store(tmp_path / "app.db")
+    store.set_consent(2, True, 1)
+    with store.transaction() as db:
+        db.executemany("INSERT INTO messages VALUES (1, ?, 2, 2)",
+                       ((message_id,) for message_id in range(1, 501)))
+    assert store.award_daily("2026-12-08", checked_at=2) == 2
+    config = SimpleNamespace(allowed_ids={2}, public_url="https://example.test",
+                             session_secret="test-secret", client_id="id", client_secret="secret")
+    app = create_app(config, store)
+
+    class Telegram:
+        async def authorize_access_token(self, request):
+            return {"userinfo": {"id": 2}}
+
+    app.state.telegram = Telegram()
+    path = "/achievements/internal-server-error"
+    with TestClient(app, base_url=config.public_url) as client:
+        assert client.get(path, follow_redirects=False).headers["location"] == "/login?achievement=internal-server-error"
+        assert client.get("/auth/callback").status_code == 200
+        profile = client.get("/").text
+        assert profile.count('href="/achievements/joined-the-conversation"') == 2
+        assert profile.count(f'href="{path}"') == 2
+        page = client.get(path)
+        assert page.status_code == 200
+        assert "<h1>Internal Server Error</h1>" in page.text
+        assert "Допизделся до 500 сообщений" in page.text
+        assert "За 500 учтённых сообщений" in page.text
+        assert 'src="https://storage.yandexcloud.net/achievements.prafdin.space/500-err.webp"' in page.text
+        assert 'alt="500 Internal Server Error"' in page.text
+
+
 def test_participant_directory_and_other_profiles(tmp_path):
     store = Store(tmp_path / "app.db")
     config = SimpleNamespace(allowed_ids={2, 3, 4, 5}, public_url="https://example.test",

@@ -10,6 +10,10 @@ AWARD_NAME = "Десяточка"
 AWARD_SLUG = "joined-the-conversation"
 AWARD_PATH = f"/achievements/{AWARD_SLUG}"
 AWARD_MESSAGE_COUNT = 10
+ERROR_AWARD_NAME = "Internal Server Error"
+ERROR_AWARD_SLUG = "internal-server-error"
+ERROR_AWARD_PATH = f"/achievements/{ERROR_AWARD_SLUG}"
+ERROR_AWARD_MESSAGE_COUNT = 500
 REACTION_AWARD_NAME = "Любимец публики"
 REACTION_AWARD_SLUG = "public-favorite"
 REACTION_AWARD_PATH = f"/achievements/{REACTION_AWARD_SLUG}"
@@ -102,6 +106,9 @@ class Store:
                 );
                 CREATE TABLE IF NOT EXISTS awards (
                     user_id INTEGER PRIMARY KEY, day TEXT
+                );
+                CREATE TABLE IF NOT EXISTS error_awards (
+                    user_id INTEGER PRIMARY KEY, day TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS daily (
                     day TEXT PRIMARY KEY, sent INTEGER NOT NULL DEFAULT 0
@@ -221,6 +228,19 @@ class Store:
                    ) = 1
             """, (local_date, AWARD_MESSAGE_COUNT))
             awarded = result.rowcount + self._award_silence(db, local_date, checked_at)
+            error_awards = db.execute("""
+                INSERT OR IGNORE INTO error_awards
+                SELECT messages.user_id, ?
+                FROM messages
+                GROUP BY messages.user_id
+                HAVING count(*) >= ?
+                   AND (
+                       SELECT enabled FROM consent
+                       WHERE consent.user_id = messages.user_id
+                       ORDER BY changed_at DESC LIMIT 1
+                   ) = 1
+            """, (local_date, ERROR_AWARD_MESSAGE_COUNT))
+            awarded += error_awards.rowcount
             elephant = db.execute("""
                 INSERT OR IGNORE INTO elephant_awards
                 SELECT counts.user_id, ?
@@ -341,6 +361,11 @@ class Store:
             row = db.execute("SELECT day FROM elephant_awards WHERE user_id = ?", (user_id,)).fetchone()
             return row[0] if row else None
 
+    def error_award_day(self, user_id):
+        with self.transaction() as db:
+            row = db.execute("SELECT day FROM error_awards WHERE user_id = ?", (user_id,)).fetchone()
+            return row[0] if row else None
+
     def achievement_holders(self, slug):
         with self.transaction() as db:
             if slug in SILENCE_BY_SLUG:
@@ -356,6 +381,10 @@ class Store:
             if slug == ELEPHANT_AWARD_SLUG:
                 return db.execute(
                     "SELECT user_id, day FROM elephant_awards ORDER BY user_id",
+                ).fetchall()
+            if slug == ERROR_AWARD_SLUG:
+                return db.execute(
+                    "SELECT user_id, day FROM error_awards ORDER BY user_id",
                 ).fetchall()
             if slug == AWARD_SLUG:
                 return db.execute(
@@ -376,6 +405,8 @@ class Store:
                 return db.execute("SELECT 1 FROM reaction_awards LIMIT 1").fetchone() is not None
             if slug == ELEPHANT_AWARD_SLUG:
                 return db.execute("SELECT 1 FROM elephant_awards LIMIT 1").fetchone() is not None
+            if slug == ERROR_AWARD_SLUG:
+                return db.execute("SELECT 1 FROM error_awards LIMIT 1").fetchone() is not None
             return (self._group_award(db, slug) is not None or
                     slug == AWARD_SLUG and db.execute("SELECT 1 FROM awards LIMIT 1").fetchone() is not None)
 
@@ -389,6 +420,11 @@ class Store:
                 "SELECT user_id FROM awards WHERE day = ? ORDER BY user_id", (day,),
             )]
             groups = [AwardBatch(AWARD_NAME, AWARD_PATH, users)] if users else []
+            error_users = [user_id for user_id, in db.execute(
+                "SELECT user_id FROM error_awards WHERE day = ? ORDER BY user_id", (day,),
+            )]
+            if error_users:
+                groups.append(AwardBatch(ERROR_AWARD_NAME, ERROR_AWARD_PATH, error_users))
             reaction_users = [user_id for user_id, in db.execute(
                 "SELECT user_id FROM reaction_awards WHERE day = ? ORDER BY user_id", (day,),
             )]

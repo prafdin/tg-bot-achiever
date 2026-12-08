@@ -47,6 +47,12 @@ ACHIEVEMENT_IMAGES = {
         "image_width": 1280,
         "image_height": 720,
     },
+    REACTION_AWARD_SLUG: {
+        "image_url": "https://storage.yandexcloud.net/achievements.prafdin.space/sidni_suini.webp",
+        "image_alt": "Портрет Сидни Суини",
+        "image_width": 602,
+        "image_height": 484,
+    },
     ERROR_AWARD_SLUG: {
         "image_url": "https://storage.yandexcloud.net/achievements.prafdin.space/500-err.webp",
         "image_alt": "500 Internal Server Error",

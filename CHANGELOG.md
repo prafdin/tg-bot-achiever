@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/prafdin/tg-bot-achiever/compare/v0.9.0...v0.10.0) (2026-12-08)
+
+
+### Features
+
+* add image for November 2026 group achievement ([#8](https://github.com/prafdin/tg-bot-achiever/issues/8)) ([eb063d3](https://github.com/prafdin/tg-bot-achiever/commit/eb063d3caea39c6ef3321aeaa2592c1f8313fe7f))
+
 ## [0.9.0](https://github.com/prafdin/tg-bot-achiever/compare/v0.8.0...v0.9.0) (2026-12-08)
 
 

@@ -53,6 +53,12 @@ ACHIEVEMENT_IMAGES = {
         "image_width": 480,
         "image_height": 109,
     },
+    "sbory-noyabr-2026": {
+        "image_url": "https://storage.yandexcloud.net/achievements.prafdin.space/waitress.webp",
+        "image_alt": "Официантка с подносом",
+        "image_width": 1254,
+        "image_height": 1254,
+    },
 }
 
 

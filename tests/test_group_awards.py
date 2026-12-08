@@ -70,6 +70,31 @@ def test_group_award_profile_and_detail(tmp_path):
         assert 'Участник 2' in page and 'Участник 3' in page
         assert client.get('/achievements/missing').status_code == 404
 
+
+def test_november_group_award_image_appears_on_detail_and_in_gallery(tmp_path):
+    store = Store(tmp_path / 'app.db')
+    store.apply_group_award('sbory-noyabr-2026', 'Сборы ноябрь 2026', 'Общий сбор', [2], '2026-11-30')
+    config = SimpleNamespace(allowed_ids={2}, public_url='https://example.test',
+                             session_secret='test', client_id='id', client_secret='secret')
+    app = create_app(config, store)
+
+    class Telegram:
+        async def authorize_access_token(self, request):
+            return {'userinfo': {'id': 2}}
+
+    app.state.telegram = Telegram()
+    with TestClient(app, base_url=config.public_url) as client:
+        assert client.get('/auth/callback').status_code == 200
+        detail = client.get('/achievements/sbory-noyabr-2026').text
+        gallery = client.get('/achievements').text
+        image = 'https://storage.yandexcloud.net/achievements.prafdin.space/waitress.webp'
+        assert f'src="{image}"' in detail
+        assert 'alt="Официантка с подносом"' in detail
+        assert 'width="1254" height="1254"' in detail
+        assert 'href="/achievements/sbory-noyabr-2026"' in gallery
+        assert f'src="{image}"' in gallery
+        assert 'class="thumbnail-placeholder"' not in gallery
+
 @pytest.mark.parametrize('change', [
     {'user_ids': [2, 4]},
     {'user_ids': [2, 2]},

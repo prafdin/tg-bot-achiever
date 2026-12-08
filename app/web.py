@@ -41,11 +41,29 @@ ACHIEVEMENT_NAMES = {
     **{tier.slug: tier.name for tier in SILENCE_TIERS},
 }
 ACHIEVEMENT_IMAGES = {
+    SILENCE_TIERS[0].slug: {
+        "image_url": "https://storage.yandexcloud.net/achievements.prafdin.space/chimpanzee.webp",
+        "image_alt": "Шимпанзе задумался над печатной машинкой",
+        "image_width": 1254,
+        "image_height": 1254,
+    },
     AWARD_SLUG: {
         "image_url": "https://storage.yandexcloud.net/achievements.prafdin.space/joined-the-conversation-cdn.webp",
         "image_alt": "Улыбающийся человек протягивает обёртку с числом 10",
         "image_width": 1280,
         "image_height": 720,
+    },
+    REACTION_AWARD_SLUG: {
+        "image_url": "https://storage.yandexcloud.net/achievements.prafdin.space/sidni_suini.webp",
+        "image_alt": "Портрет Сидни Суини",
+        "image_width": 602,
+        "image_height": 484,
+    },
+    ELEPHANT_AWARD_SLUG: {
+        "image_url": "https://storage.yandexcloud.net/achievements.prafdin.space/zv_elephant.webp",
+        "image_alt": "Слон с нашивками Z и V",
+        "image_width": 1254,
+        "image_height": 1254,
     },
     ERROR_AWARD_SLUG: {
         "image_url": "https://storage.yandexcloud.net/achievements.prafdin.space/500-err.webp",

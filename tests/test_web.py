@@ -156,7 +156,7 @@ def test_opened_achievements_include_group_awards_and_thumbnail_placeholders(tmp
         assert 'src="https://storage.yandexcloud.net/achievements.prafdin.space/joined-the-conversation-cdn.webp"' in page.text
         assert 'src="https://storage.yandexcloud.net/achievements.prafdin.space/500-err.webp"' in page.text
         assert 'class="thumbnail-placeholder"' in page.text
-        assert page.text.count('class="thumbnail-placeholder"') == 2
+        assert page.text.count('class="thumbnail-placeholder"') == 1
         assert 'href="/achievements"' in client.get("/achievements/shared-trip").text
 
 
@@ -190,6 +190,58 @@ def test_internal_server_error_page_shows_500_image_and_both_profile_awards(tmp_
         assert "За 500 учтённых сообщений" in page.text
         assert 'src="https://storage.yandexcloud.net/achievements.prafdin.space/500-err.webp"' in page.text
         assert 'alt="500 Internal Server Error"' in page.text
+
+
+def test_public_favorite_image_appears_on_detail_and_in_gallery(tmp_path):
+    store = Store(tmp_path / "app.db")
+    with store.transaction() as db:
+        db.execute("INSERT INTO reaction_awards VALUES (2, '2026-12-08')")
+    config = SimpleNamespace(allowed_ids={2}, public_url="https://example.test",
+                             session_secret="test-secret", client_id="id", client_secret="secret")
+    app = create_app(config, store)
+
+    class Telegram:
+        async def authorize_access_token(self, request):
+            return {"userinfo": {"id": 2}}
+
+    app.state.telegram = Telegram()
+    with TestClient(app, base_url=config.public_url) as client:
+        assert client.get("/auth/callback").status_code == 200
+        detail = client.get("/achievements/public-favorite").text
+        gallery = client.get("/achievements").text
+        image = "https://storage.yandexcloud.net/achievements.prafdin.space/sidni_suini.webp"
+        assert f'src="{image}"' in detail
+        assert 'alt="Портрет Сидни Суини"' in detail
+        assert 'width="602" height="484"' in detail
+        assert 'href="/achievements/public-favorite"' in gallery
+        assert f'src="{image}"' in gallery
+        assert 'class="thumbnail-placeholder"' not in gallery
+
+
+def test_our_elephant_image_appears_on_detail_and_in_gallery(tmp_path):
+    store = Store(tmp_path / "app.db")
+    with store.transaction() as db:
+        db.execute("INSERT INTO elephant_awards VALUES (2, '2026-12-08')")
+    config = SimpleNamespace(allowed_ids={2}, public_url="https://example.test",
+                             session_secret="test-secret", client_id="id", client_secret="secret")
+    app = create_app(config, store)
+
+    class Telegram:
+        async def authorize_access_token(self, request):
+            return {"userinfo": {"id": 2}}
+
+    app.state.telegram = Telegram()
+    with TestClient(app, base_url=config.public_url) as client:
+        assert client.get("/auth/callback").status_code == 200
+        detail = client.get("/achievements/our-elephant").text
+        gallery = client.get("/achievements").text
+        image = "https://storage.yandexcloud.net/achievements.prafdin.space/zv_elephant.webp"
+        assert f'src="{image}"' in detail
+        assert 'alt="Слон с нашивками Z и V"' in detail
+        assert 'width="1254" height="1254"' in detail
+        assert 'href="/achievements/our-elephant"' in gallery
+        assert f'src="{image}"' in gallery
+        assert 'class="thumbnail-placeholder"' not in gallery
 
 
 def test_participant_directory_and_other_profiles(tmp_path):
@@ -303,6 +355,11 @@ def test_first_silence_achievement_replaces_the_previous_drafts(tmp_path):
         assert "<h1>Ща придумаю</h1>" in page.text
         assert "Сутки думал, что написать в чат. Не придумал." in page.text
         assert "За 1 сутки тишины" in page.text
+        image = "https://storage.yandexcloud.net/achievements.prafdin.space/chimpanzee.webp"
+        assert f'src="{image}"' in page.text
+        assert 'alt="Шимпанзе задумался над печатной машинкой"' in page.text
+        assert 'width="1254" height="1254"' in page.text
+        assert f'src="{image}"' in client.get("/achievements").text
         assert "Ступени серии" not in page.text
         assert "Числится живым" not in page.text
         assert client.get("/achievements/listed-as-alive").url.path == first
@@ -339,4 +396,3 @@ def test_public_favorite_profile_and_detail(tmp_path):
         details = client.get(path)
         assert details.status_code == 200 and "Класс!! Браво!!!" in details.text
         assert "За реакции 4 разных участников на одно сообщение" in details.text
-        assert "<img" not in details.text

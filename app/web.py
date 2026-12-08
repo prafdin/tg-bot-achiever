@@ -20,6 +20,7 @@ from app.store import (
     ERROR_AWARD_MESSAGE_COUNT, ERROR_AWARD_NAME, ERROR_AWARD_PATH, ERROR_AWARD_SLUG,
     REACTION_AWARD_COUNT, REACTION_AWARD_NAME, REACTION_AWARD_PATH, REACTION_AWARD_SLUG,
     SERIES_BY_SLUG, SILENCE_BY_SLUG, SILENCE_TIERS,
+    TIKTOKER_AWARD_MESSAGE_COUNT, TIKTOKER_AWARD_NAME, TIKTOKER_AWARD_PATH, TIKTOKER_AWARD_SLUG,
 )
 
 
@@ -31,6 +32,7 @@ ACHIEVEMENT_PATHS = {
     REACTION_AWARD_SLUG: REACTION_AWARD_PATH,
     ELEPHANT_AWARD_SLUG: ELEPHANT_AWARD_PATH,
     ERROR_AWARD_SLUG: ERROR_AWARD_PATH,
+    TIKTOKER_AWARD_SLUG: TIKTOKER_AWARD_PATH,
     LEGACY_SILENCE_SLUG: SILENCE_TIERS[0].path,
     **{tier.slug: tier.path for tier in SILENCE_TIERS},
 }
@@ -38,6 +40,7 @@ ACHIEVEMENT_NAMES = {
     AWARD_SLUG: AWARD_NAME, REACTION_AWARD_SLUG: REACTION_AWARD_NAME,
     ELEPHANT_AWARD_SLUG: ELEPHANT_AWARD_NAME,
     ERROR_AWARD_SLUG: ERROR_AWARD_NAME,
+    TIKTOKER_AWARD_SLUG: TIKTOKER_AWARD_NAME,
     **{tier.slug: tier.name for tier in SILENCE_TIERS},
 }
 ACHIEVEMENT_IMAGES = {
@@ -70,6 +73,12 @@ ACHIEVEMENT_IMAGES = {
         "image_alt": "500 Internal Server Error",
         "image_width": 480,
         "image_height": 109,
+    },
+    TIKTOKER_AWARD_SLUG: {
+        "image_url": "https://storage.yandexcloud.net/achievements.prafdin.space/tiktok.webp",
+        "image_alt": "Парень смотрит в телефон с логотипом TikTok",
+        "image_width": 1254,
+        "image_height": 1254,
     },
     "sbory-noyabr-2026": {
         "image_url": "https://storage.yandexcloud.net/achievements.prafdin.space/waitress.webp",
@@ -127,6 +136,11 @@ def create_app(settings, store, lifespan=None):
             elephant_day = store.elephant_award_day(identity)
             if elephant_day:
                 award = {"name": ELEPHANT_AWARD_NAME, "path": ELEPHANT_AWARD_PATH, "day": elephant_day}
+                current.append(award)
+                history.append(award)
+            tiktoker_day = store.tiktoker_award_day(identity)
+            if tiktoker_day:
+                award = {"name": TIKTOKER_AWARD_NAME, "path": TIKTOKER_AWARD_PATH, "day": tiktoker_day}
                 current.append(award)
                 history.append(award)
             silence_history = []
@@ -247,6 +261,12 @@ def create_app(settings, store, lifespan=None):
                 "award_name": ERROR_AWARD_NAME,
                 "description": "Допизделся до 500 сообщений",
                 "criterion": f"За {ERROR_AWARD_MESSAGE_COUNT} учтённых сообщений",
+            }
+        elif slug == TIKTOKER_AWARD_SLUG:
+            detail = {
+                "award_name": TIKTOKER_AWARD_NAME,
+                "description": "Коллективная деградация налажена",
+                "criterion": f"За {TIKTOKER_AWARD_MESSAGE_COUNT} скинутых рилсиков",
             }
         else:
             detail = {"award_name": AWARD_NAME, "description": "Продуктивность под угрозой",

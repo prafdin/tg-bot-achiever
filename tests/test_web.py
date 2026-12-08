@@ -122,6 +122,36 @@ def test_opened_achievements_page_is_private_and_empty_before_any_award(tmp_path
         assert 'href="/achievements"' in client.get("/").text
 
 
+def test_tiktoker_is_hidden_until_awarded_then_shown_with_image(tmp_path):
+    store = Store(tmp_path / "app.db")
+    config = SimpleNamespace(allowed_ids={2}, public_url="https://example.test",
+                             session_secret="test-secret", client_id="id", client_secret="secret")
+    app = create_app(config, store)
+
+    class Telegram:
+        async def authorize_access_token(self, request):
+            return {"userinfo": {"id": 2}}
+
+    app.state.telegram = Telegram()
+    with TestClient(app, base_url=config.public_url) as client:
+        assert client.get("/auth/callback").status_code == 200
+        path = "/achievements/tiktoker"
+        assert client.get(path).status_code == 404
+        assert "Тиктокерский" not in client.get("/achievements").text
+        with store.transaction() as db:
+            db.execute("INSERT INTO tiktoker_awards VALUES (2, '2026-12-08')")
+        assert 'href="/achievements/tiktoker"' in client.get("/").text
+        gallery = client.get("/achievements").text
+        assert 'href="/achievements/tiktoker"' in gallery
+        image = "https://storage.yandexcloud.net/achievements.prafdin.space/tiktok.webp"
+        assert f'src="{image}"' in gallery
+        detail = client.get(path).text
+        assert "<h1>Тиктокерский</h1>" in detail
+        assert "Коллективная деградация налажена" in detail
+        assert "За 50 скинутых рилсиков" in detail
+        assert f'src="{image}"' in detail
+
+
 def test_opened_achievements_include_group_awards_and_thumbnail_placeholders(tmp_path):
     store = Store(tmp_path / "app.db")
     with store.transaction() as db:

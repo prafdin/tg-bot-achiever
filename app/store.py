@@ -5,6 +5,8 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from itertools import groupby
 
+from app.short_videos import has_short_video_link
+
 
 AWARD_NAME = "Десяточка"
 AWARD_SLUG = "joined-the-conversation"
@@ -22,6 +24,10 @@ ELEPHANT_AWARD_NAME = "Наш слон"
 ELEPHANT_AWARD_SLUG = "our-elephant"
 ELEPHANT_AWARD_PATH = f"/achievements/{ELEPHANT_AWARD_SLUG}"
 ELEPHANT_AWARD_LETTER_COUNT = 10
+TIKTOKER_AWARD_NAME = "Тиктокерский"
+TIKTOKER_AWARD_SLUG = "tiktoker"
+TIKTOKER_AWARD_PATH = f"/achievements/{TIKTOKER_AWARD_SLUG}"
+TIKTOKER_AWARD_MESSAGE_COUNT = 50
 SECONDS_PER_DAY = 86_400
 
 
@@ -133,6 +139,13 @@ class Store:
                 CREATE TABLE IF NOT EXISTS elephant_awards (
                     user_id INTEGER PRIMARY KEY, day TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS short_video_messages (
+                    chat_id INTEGER NOT NULL, message_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
+                    PRIMARY KEY (chat_id, message_id)
+                );
+                CREATE TABLE IF NOT EXISTS tiktoker_awards (
+                    user_id INTEGER PRIMARY KEY, day TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS group_awards (
                     slug TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL,
                     day TEXT NOT NULL, digest_day TEXT NOT NULL, digest_sent INTEGER NOT NULL DEFAULT 0
@@ -189,6 +202,9 @@ class Store:
                     ON CONFLICT(user_id) DO UPDATE
                     SET count = elephant_letter_counts.count + excluded.count
                 """, (user_id, text_letter_count))
+            if telegram_message and has_short_video_link(telegram_message):
+                db.execute("INSERT OR IGNORE INTO short_video_messages VALUES (?, ?, ?)",
+                           (chat_id, message_id, user_id))
             db.execute("""
                 INSERT INTO last_activity VALUES (?, ?)
                 ON CONFLICT(user_id) DO UPDATE SET sent_at = excluded.sent_at
@@ -255,6 +271,16 @@ class Store:
                        ORDER BY changed_at DESC LIMIT 1) = 1
             """, (local_date, ELEPHANT_AWARD_LETTER_COUNT))
             awarded += elephant.rowcount
+            tiktoker = db.execute("""
+                INSERT OR IGNORE INTO tiktoker_awards
+                SELECT video.user_id, ?
+                FROM short_video_messages AS video
+                GROUP BY video.user_id
+                HAVING count(*) >= ?
+                   AND (SELECT enabled FROM consent WHERE user_id = video.user_id
+                        ORDER BY changed_at DESC LIMIT 1) = 1
+            """, (local_date, TIKTOKER_AWARD_MESSAGE_COUNT))
+            awarded += tiktoker.rowcount
             reactions = db.execute("""
                 INSERT OR IGNORE INTO reaction_awards
                 SELECT DISTINCT message.user_id, ?
@@ -370,6 +396,11 @@ class Store:
             row = db.execute("SELECT day FROM elephant_awards WHERE user_id = ?", (user_id,)).fetchone()
             return row[0] if row else None
 
+    def tiktoker_award_day(self, user_id):
+        with self.transaction() as db:
+            row = db.execute("SELECT day FROM tiktoker_awards WHERE user_id = ?", (user_id,)).fetchone()
+            return row[0] if row else None
+
     def error_award_day(self, user_id):
         with self.transaction() as db:
             row = db.execute("SELECT day FROM error_awards WHERE user_id = ?", (user_id,)).fetchone()
@@ -390,6 +421,10 @@ class Store:
             if slug == ELEPHANT_AWARD_SLUG:
                 return db.execute(
                     "SELECT user_id, day FROM elephant_awards ORDER BY user_id",
+                ).fetchall()
+            if slug == TIKTOKER_AWARD_SLUG:
+                return db.execute(
+                    "SELECT user_id, day FROM tiktoker_awards ORDER BY user_id",
                 ).fetchall()
             if slug == ERROR_AWARD_SLUG:
                 return db.execute(
@@ -414,6 +449,8 @@ class Store:
                 return db.execute("SELECT 1 FROM reaction_awards LIMIT 1").fetchone() is not None
             if slug == ELEPHANT_AWARD_SLUG:
                 return db.execute("SELECT 1 FROM elephant_awards LIMIT 1").fetchone() is not None
+            if slug == TIKTOKER_AWARD_SLUG:
+                return db.execute("SELECT 1 FROM tiktoker_awards LIMIT 1").fetchone() is not None
             if slug == ERROR_AWARD_SLUG:
                 return db.execute("SELECT 1 FROM error_awards LIMIT 1").fetchone() is not None
             return (self._group_award(db, slug) is not None or
@@ -444,6 +481,11 @@ class Store:
             )]
             if elephant_users:
                 groups.append(AwardBatch(ELEPHANT_AWARD_NAME, ELEPHANT_AWARD_PATH, elephant_users))
+            tiktoker_users = [user_id for user_id, in db.execute(
+                "SELECT user_id FROM tiktoker_awards WHERE day = ? ORDER BY user_id", (day,),
+            )]
+            if tiktoker_users:
+                groups.append(AwardBatch(TIKTOKER_AWARD_NAME, TIKTOKER_AWARD_PATH, tiktoker_users))
             tiers = db.execute("""
                 SELECT tier, user_id FROM silence_awards
                 WHERE day = ? AND tier BETWEEN 1 AND ?

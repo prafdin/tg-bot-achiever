@@ -87,6 +87,36 @@ def test_elephant_ignores_messages_with_links(tmp_path):
         assert db.execute("SELECT COUNT(*) FROM messages WHERE user_id = 2").fetchone() == (4,)
 
 
+def test_tiktoker_counts_distinct_link_messages_and_awards_once(tmp_path):
+    store = Store(tmp_path / "app.db")
+    store.set_consent(2, True, 1)
+    url = "https://youtube.com/shorts/abc"
+    video_message = {"text": url, "entities": [{"type": "url", "offset": 0, "length": len(url)}]}
+    for message_id in range(1, 50):
+        assert store.record_message(1, message_id, 2, 2, count_for_message_award=False,
+                                    telegram_message=video_message)
+    assert store.record_message(1, 1, 2, 2, count_for_message_award=False,
+                                telegram_message=video_message)
+    assert store.award_daily("2026-12-08", checked_at=2) == 0
+    store.set_consent(2, False, 3)
+    assert not store.record_message(1, 50, 2, 4, count_for_message_award=False,
+                                    telegram_message=video_message)
+    store.set_consent(2, True, 5)
+    assert store.record_message(1, 50, 2, 6, count_for_message_award=False,
+                                telegram_message=video_message)
+    assert store.award_daily("2026-12-09", checked_at=6) == 1
+    assert store.tiktoker_award_day(2) == "2026-12-09"
+    assert store.achievement_discovered("tiktoker")
+    assert store.achievement_holders("tiktoker") == [(2, "2026-12-09")]
+    day, groups = store.pending_digest()
+    assert day == "2026-12-09"
+    assert [(group.name, group.path, group.user_ids) for group in groups] == [
+        ("Тиктокерский", "/achievements/tiktoker", [2]),
+    ]
+    store.mark_digest_sent(day)
+    assert store.award_daily("2026-12-10", checked_at=7) == 0
+
+
 def test_silence_progress_survives_messages_and_restart(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "SILENCE_TIERS", tuple(
         SilenceTier(days, f"Test tier {days}", f"test-{days}", "")

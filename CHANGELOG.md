@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/prafdin/tg-bot-achiever/compare/v0.11.0...v0.11.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* exclude linked messages from elephant counter ([#12](https://github.com/prafdin/tg-bot-achiever/issues/12)) ([fcbcd48](https://github.com/prafdin/tg-bot-achiever/commit/fcbcd48f0b0b02b43fe6e26bf0bf8b387bc12d22))
+
 ## [0.11.0](https://github.com/prafdin/tg-bot-achiever/compare/v0.10.0...v0.11.0) (2026-12-08)
 
 

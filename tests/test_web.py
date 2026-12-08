@@ -218,6 +218,32 @@ def test_public_favorite_image_appears_on_detail_and_in_gallery(tmp_path):
         assert 'class="thumbnail-placeholder"' not in gallery
 
 
+def test_our_elephant_image_appears_on_detail_and_in_gallery(tmp_path):
+    store = Store(tmp_path / "app.db")
+    with store.transaction() as db:
+        db.execute("INSERT INTO elephant_awards VALUES (2, '2026-12-08')")
+    config = SimpleNamespace(allowed_ids={2}, public_url="https://example.test",
+                             session_secret="test-secret", client_id="id", client_secret="secret")
+    app = create_app(config, store)
+
+    class Telegram:
+        async def authorize_access_token(self, request):
+            return {"userinfo": {"id": 2}}
+
+    app.state.telegram = Telegram()
+    with TestClient(app, base_url=config.public_url) as client:
+        assert client.get("/auth/callback").status_code == 200
+        detail = client.get("/achievements/our-elephant").text
+        gallery = client.get("/achievements").text
+        image = "https://storage.yandexcloud.net/achievements.prafdin.space/zv_elephant.webp"
+        assert f'src="{image}"' in detail
+        assert 'alt="Слон с нашивками Z и V"' in detail
+        assert 'width="1254" height="1254"' in detail
+        assert 'href="/achievements/our-elephant"' in gallery
+        assert f'src="{image}"' in gallery
+        assert 'class="thumbnail-placeholder"' not in gallery
+
+
 def test_participant_directory_and_other_profiles(tmp_path):
     store = Store(tmp_path / "app.db")
     config = SimpleNamespace(allowed_ids={2, 3, 4, 5}, public_url="https://example.test",

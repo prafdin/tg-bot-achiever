@@ -99,6 +99,67 @@ def test_achievement_deep_link_after_first_award(tmp_path):
         assert client.get("/login?achievement=//example.org").url.path == "/"
 
 
+def test_opened_achievements_page_is_private_and_empty_before_any_award(tmp_path):
+    store = Store(tmp_path / "app.db")
+    config = SimpleNamespace(allowed_ids={2}, public_url="https://example.test",
+                             session_secret="test-secret", client_id="id", client_secret="secret")
+    app = create_app(config, store)
+
+    class Telegram:
+        async def authorize_access_token(self, request):
+            return {"userinfo": {"id": 2}}
+
+    app.state.telegram = Telegram()
+    with TestClient(app, base_url=config.public_url) as client:
+        response = client.get("/achievements", follow_redirects=False)
+        assert response.status_code == 303
+        assert response.headers["location"] == "/login"
+        assert client.get("/auth/callback").status_code == 200
+        page = client.get("/achievements")
+        assert page.status_code == 200
+        assert "Пока нет открытых ачивок" in page.text
+        assert "Internal Server Error" not in page.text
+        assert 'href="/achievements"' in client.get("/").text
+
+
+def test_opened_achievements_include_group_awards_and_thumbnail_placeholders(tmp_path):
+    store = Store(tmp_path / "app.db")
+    with store.transaction() as db:
+        db.execute("INSERT INTO awards VALUES (3, '2026-12-01')")
+        db.execute("INSERT INTO error_awards VALUES (3, '2026-12-02')")
+        db.execute("INSERT INTO silence_awards VALUES (3, 1, '2026-12-03')")
+    store.apply_group_award("shared-trip", "Наш поход", "Все дошли", [3], "2026-12-04")
+    config = SimpleNamespace(allowed_ids={2, 3}, public_url="https://example.test",
+                             session_secret="test-secret", client_id="id", client_secret="secret")
+    app = create_app(config, store)
+
+    class Telegram:
+        async def authorize_access_token(self, request):
+            return {"userinfo": {"id": 2}}
+
+    app.state.telegram = Telegram()
+    with TestClient(app, base_url=config.public_url) as client:
+        assert client.get("/auth/callback").status_code == 200
+        page = client.get("/achievements")
+        assert page.status_code == 200
+        for slug, name in (
+            ("joined-the-conversation", "Десяточка"),
+            ("internal-server-error", "Internal Server Error"),
+            ("not-in-touch", "Ща придумаю"),
+            ("shared-trip", "Наш поход"),
+        ):
+            assert f'href="/achievements/{slug}"' in page.text
+            assert name in page.text
+        assert "Любимец публики" not in page.text
+        assert "Наш слон" not in page.text
+        assert "wanted" not in page.text
+        assert 'src="https://storage.yandexcloud.net/achievements.prafdin.space/joined-the-conversation-cdn.webp"' in page.text
+        assert 'src="https://storage.yandexcloud.net/achievements.prafdin.space/500-err.webp"' in page.text
+        assert 'class="thumbnail-placeholder"' in page.text
+        assert page.text.count('class="thumbnail-placeholder"') == 2
+        assert 'href="/achievements"' in client.get("/achievements/shared-trip").text
+
+
 def test_internal_server_error_page_shows_500_image_and_both_profile_awards(tmp_path):
     store = Store(tmp_path / "app.db")
     store.set_consent(2, True, 1)

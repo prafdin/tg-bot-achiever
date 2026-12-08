@@ -75,6 +75,7 @@ def test_group_award_profile_and_detail(tmp_path):
     {'user_ids': [2, 2]},
     {'user_ids': []},
     {'slug': 'joined-the-conversation'},
+    {'slug': 'internal-server-error'},
 ])
 def test_invalid_file_does_not_issue(tmp_path, change):
     store = Store(tmp_path / 'app.db')

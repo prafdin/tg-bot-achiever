@@ -18,8 +18,8 @@
     {% if series_position %}<p class="series-label">{{ series_position.label }}</p>{% endif %}
     <h1>{{ award_name }}</h1>
     {% if image_url %}
-    <img class="achievement-image" src="{{ image_url }}" width="1280" height="720"
-         alt="Улыбающийся человек протягивает обёртку с числом 10" referrerpolicy="no-referrer">
+    <img class="achievement-image" src="{{ image_url }}" width="{{ image_width }}" height="{{ image_height }}"
+         alt="{{ image_alt }}" referrerpolicy="no-referrer">
     {% endif %}
     <p>{{ description }}</p>
     <p><strong>{{ criterion }}</strong></p>

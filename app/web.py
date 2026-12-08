@@ -17,6 +17,7 @@ from starlette.templating import Jinja2Templates
 from app.store import (
     AWARD_MESSAGE_COUNT, AWARD_NAME, AWARD_PATH, AWARD_SLUG,
     ELEPHANT_AWARD_LETTER_COUNT, ELEPHANT_AWARD_NAME, ELEPHANT_AWARD_PATH, ELEPHANT_AWARD_SLUG,
+    ERROR_AWARD_MESSAGE_COUNT, ERROR_AWARD_NAME, ERROR_AWARD_PATH, ERROR_AWARD_SLUG,
     REACTION_AWARD_COUNT, REACTION_AWARD_NAME, REACTION_AWARD_PATH, REACTION_AWARD_SLUG,
     SERIES_BY_SLUG, SILENCE_BY_SLUG, SILENCE_TIERS,
 )
@@ -29,12 +30,14 @@ ACHIEVEMENT_PATHS = {
     AWARD_SLUG: AWARD_PATH,
     REACTION_AWARD_SLUG: REACTION_AWARD_PATH,
     ELEPHANT_AWARD_SLUG: ELEPHANT_AWARD_PATH,
+    ERROR_AWARD_SLUG: ERROR_AWARD_PATH,
     LEGACY_SILENCE_SLUG: SILENCE_TIERS[0].path,
     **{tier.slug: tier.path for tier in SILENCE_TIERS},
 }
 ACHIEVEMENT_NAMES = {
     AWARD_SLUG: AWARD_NAME, REACTION_AWARD_SLUG: REACTION_AWARD_NAME,
     ELEPHANT_AWARD_SLUG: ELEPHANT_AWARD_NAME,
+    ERROR_AWARD_SLUG: ERROR_AWARD_NAME,
     **{tier.slug: tier.name for tier in SILENCE_TIERS},
 }
 
@@ -71,6 +74,11 @@ def create_app(settings, store, lifespan=None):
             if day:
                 award = {"name": AWARD_NAME, "path": AWARD_PATH, "day": day,
                          "series_position": SERIES_BY_SLUG.get(AWARD_SLUG)}
+                current.append(award)
+                history.append(award)
+            error_day = store.error_award_day(identity)
+            if error_day:
+                award = {"name": ERROR_AWARD_NAME, "path": ERROR_AWARD_PATH, "day": error_day}
                 current.append(award)
                 history.append(award)
             reaction_day = store.reaction_award_day(identity)
@@ -178,10 +186,23 @@ def create_app(settings, store, lifespan=None):
                 "description": "За продвижение политической повестки",
                 "criterion": f"За {ELEPHANT_AWARD_LETTER_COUNT} латинских букв z или v в обычных текстовых сообщениях",
             }
+        elif slug == ERROR_AWARD_SLUG:
+            detail = {
+                "award_name": ERROR_AWARD_NAME,
+                "description": "Допизделся до 500 сообщений",
+                "criterion": f"За {ERROR_AWARD_MESSAGE_COUNT} учтённых сообщений",
+                "image_url": "https://storage.yandexcloud.net/achievements.prafdin.space/500-err.webp",
+                "image_alt": "500 Internal Server Error",
+                "image_width": 480,
+                "image_height": 109,
+            }
         else:
             detail = {"award_name": AWARD_NAME, "description": "Продуктивность под угрозой",
                       "criterion": f"За {AWARD_MESSAGE_COUNT} учтённых сообщений",
-                      "image_url": "https://storage.yandexcloud.net/achievements.prafdin.space/joined-the-conversation-cdn.webp"}
+                      "image_url": "https://storage.yandexcloud.net/achievements.prafdin.space/joined-the-conversation-cdn.webp",
+                      "image_alt": "Улыбающийся человек протягивает обёртку с числом 10",
+                      "image_width": 1280,
+                      "image_height": 720}
         position = SERIES_BY_SLUG.get(slug)
         detail["holders"] = holders
         if position:

@@ -37,6 +37,38 @@ def test_award_and_consent(tmp_path):
     assert store.pending_digest() is None
 
 
+def test_500_message_award_reuses_existing_count_and_is_given_once(tmp_path):
+    path = tmp_path / "app.db"
+    store = Store(path)
+    store.set_consent(2, True, 1)
+    for message_id in range(1, 11):
+        assert store.record_message(1, message_id, 2, 2)
+    assert store.award_daily("2026-12-01", checked_at=2) == 1
+    store.mark_digest_sent("2026-12-01")
+    for message_id in range(11, 500):
+        assert store.record_message(1, message_id, 2, 3)
+    assert store.award_daily("2026-12-02", checked_at=3) == 0
+    assert store.record_message(1, 500, 2, 4)
+    store.set_consent(2, False, 5)
+    assert store.award_daily("2026-12-03", checked_at=5) == 0
+    store = Store(path)
+    store.set_consent(2, True, 6)
+    assert store.award_daily("2026-12-04", checked_at=6) == 1
+    assert store.profile(2) == (True, "2026-12-01")
+    assert store.error_award_day(2) == "2026-12-04"
+    assert store.achievement_discovered("internal-server-error")
+    assert store.achievement_holders("internal-server-error") == [(2, "2026-12-04")]
+    day, groups = store.pending_digest()
+    assert day == "2026-12-04"
+    assert [(group.name, group.path, group.user_ids) for group in groups] == [
+        ("Internal Server Error", "/achievements/internal-server-error", [2]),
+    ]
+    store.mark_digest_sent(day)
+    assert store.record_message(1, 501, 2, 7)
+    assert store.award_daily("2026-12-05", checked_at=7) == 0
+    assert store.error_award_day(2) == "2026-12-04"
+
+
 def test_silence_progress_survives_messages_and_restart(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "SILENCE_TIERS", tuple(
         SilenceTier(days, f"Test tier {days}", f"test-{days}", "")

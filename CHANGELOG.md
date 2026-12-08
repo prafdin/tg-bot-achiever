@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/prafdin/tg-bot-achiever/compare/v0.10.0...v0.11.0) (2026-12-08)
+
+
+### Features
+
+* add images for three achievements ([#10](https://github.com/prafdin/tg-bot-achiever/issues/10)) ([1cd9cd7](https://github.com/prafdin/tg-bot-achiever/commit/1cd9cd73a94b7d2962adf88441cc9e916332f2ee))
+
 ## [0.10.0](https://github.com/prafdin/tg-bot-achiever/compare/v0.9.0...v0.10.0) (2026-12-08)
 
 

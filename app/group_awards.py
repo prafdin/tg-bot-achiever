@@ -10,13 +10,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
-from app.store import AWARD_SLUG, ELEPHANT_AWARD_SLUG, ERROR_AWARD_SLUG, REACTION_AWARD_SLUG, SILENCE_TIERS, Store
-from app.store import AwardBatch
+from app.store import Store, AwardBatch
 from app.bot import Telegram, digest_text
 import httpx2 as httpx
-
-RESERVED = {AWARD_SLUG, ELEPHANT_AWARD_SLUG, ERROR_AWARD_SLUG, REACTION_AWARD_SLUG,
-            'listed-as-alive', *(tier.slug for tier in SILENCE_TIERS)}
 
 
 def apply_file(store, path, allowed_ids, day):
@@ -28,7 +24,7 @@ def apply_data(store, data, allowed_ids, day):
     if not isinstance(data, dict) or set(data) != {'slug', 'name', 'description', 'user_ids'}:
         raise ValueError('Нужны поля slug, name, description и user_ids')
     slug, name, description, user_ids = (data[key] for key in ('slug', 'name', 'description', 'user_ids'))
-    if not isinstance(slug, str) or not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', slug) or slug in RESERVED:
+    if not isinstance(slug, str) or not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', slug) or store.rules.reserved(slug):
         raise ValueError('Недопустимый или занятый slug')
     if any(not isinstance(value, str) or not value.strip() for value in (name, description)):
         raise ValueError('Название и описание должны быть непустыми строками')

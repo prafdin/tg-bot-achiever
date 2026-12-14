@@ -2,14 +2,13 @@ name: Propose or complete release
 
 on:
   workflow_run:
-    workflows: [Test and build image]
+    workflows: [Test public application]
     types: [completed]
 
 permissions:
   actions: read
   contents: write
   pull-requests: write
-  packages: write
 
 concurrency:
   group: app-release
@@ -69,7 +68,7 @@ jobs:
             printf '%s\n' "$release_response" >&2
             exit 1
           fi
-      - name: Attach tested image to release
+      - name: Attach tested source manifest to release
         if: always() && steps.selected.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}

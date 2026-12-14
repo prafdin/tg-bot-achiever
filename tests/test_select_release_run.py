@@ -8,26 +8,12 @@ import pytest
 SCRIPT = Path(__file__).resolve().parents[1] / ".github/scripts/select-release-run.sh"
 
 
-@pytest.mark.parametrize("tag_exists, expected", [(False, "101"), (True, "102")])
-def test_release_run_uses_existing_image_label_or_first_success(tmp_path, tag_exists, expected):
+@pytest.mark.parametrize("tag_exists, expected", [(False, "101"), (True, "101")])
+def test_release_run_selects_first_success_without_registry(tmp_path, tag_exists, expected):
     binaries = tmp_path / "bin"
     binaries.mkdir()
     docker = binaries / "docker"
-    docker.write_text("""#!/usr/bin/env python3
-import os, sys
-args = sys.argv[1:]
-if args[:1] == ['login']:
-    pass
-elif args[:3] == ['buildx', 'imagetools', 'inspect']:
-    if os.environ['TAG_EXISTS'] == '0':
-        sys.exit('not found')
-elif args[:1] == ['pull']:
-    pass
-elif args[:2] == ['image', 'inspect']:
-    print('build-102')
-else:
-    sys.exit('unexpected docker call: ' + repr(args))
-""")
+    docker.write_text("#!/bin/sh\necho 'Public release must not call Docker' >&2\nexit 99\n")
     gh = binaries / "gh"
     gh.write_text("""#!/usr/bin/env python3
 import json, sys

@@ -7,7 +7,6 @@ if [[ ! $VERSION =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ || ! $RU
 fi
 
 repository=$GITHUB_REPOSITORY
-image="ghcr.io/${repository,,}"
 tag="v$VERSION"
 revision=$(gh api "repos/$repository/actions/runs/$RUN_ID" | jq -er --arg repository "$repository" '
     select(.conclusion == "success" and .head_branch == "main"
@@ -32,25 +31,8 @@ fi
 
 workspace=$(mktemp -d)
 trap 'rm -rf -- "$workspace"' EXIT
-printf '%s\n' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-
-image_digest() {
-    docker buildx imagetools inspect "$1" | awk '$1 == "Digest:" && !found++ { print $2 }'
-}
-
-candidate="$image:build-$RUN_ID"
-digest=$(image_digest "$candidate")
-[[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
-pinned="$image@$digest"
-docker pull "$pinned"
-docker image inspect "$pinned" --format '{{json .Config.Labels}}' |
-    jq -e --arg source "https://github.com/$repository" --arg revision "$revision" --arg build "build-$RUN_ID" '
-        .["org.opencontainers.image.source"] == $source
-        and .["org.opencontainers.image.revision"] == $revision
-        and .["org.opencontainers.image.version"] == $build
-    ' >/dev/null
-jq -n --arg version "$VERSION" --arg run_id "$RUN_ID" --arg revision "$revision" --arg image "$pinned" \
-    '{version: $version, run_id: $run_id, revision: $revision, image: $image}' > "$workspace/release.json"
+jq -n --arg version "$VERSION" --arg run_id "$RUN_ID" --arg revision "$revision" \
+    '{version: $version, run_id: $run_id, revision: $revision}' > "$workspace/release.json"
 
 release_exists=false
 asset_exists=false
@@ -66,19 +48,6 @@ if gh release view "$tag" --repo "$repository" >/dev/null 2>&1; then
     fi
 fi
 
-if existing=$(image_digest "$image:$VERSION" 2>"$workspace/inspect-error"); then
-    if [[ $existing != "$digest" ]]; then
-        echo "Тег образа $VERSION уже закреплён за другим дайджестом." >&2
-        exit 1
-    fi
-elif grep -qi 'not found' "$workspace/inspect-error"; then
-    docker buildx imagetools create --prefer-index=false --tag "$image:$VERSION" "$pinned"
-else
-    cat "$workspace/inspect-error" >&2
-    exit 1
-fi
-[[ $(image_digest "$image:$VERSION") == "$digest" ]]
-
 if [[ -z $tag_revision ]]; then
     gh api --method POST "repos/$repository/git/refs" -f ref="refs/tags/$tag" -f sha="$revision" --jq .ref
 fi
@@ -87,4 +56,4 @@ if [[ $release_exists == false ]]; then
 elif [[ $asset_exists == false ]]; then
     gh release upload "$tag" "$workspace/release.json" --repo "$repository"
 fi
-printf 'Release %s: build %s, commit %s, image %s\n' "$tag" "$RUN_ID" "$revision" "$pinned"
+printf 'Release %s: checks %s, commit %s\n' "$tag" "$RUN_ID" "$revision"

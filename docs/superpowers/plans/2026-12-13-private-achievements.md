@@ -42,8 +42,8 @@
 - [ ] Проверить локально валидацию и тесты; реальную публикацию выполнять отдельно после review.
 
 ### Task 4: Деплой и документация
-**Files:** приватные server/deploy-entrypoint.py, .github/workflows/deploy.yml, tests/, README.md; публичные PRODUCT_CONCEPT.md, README.md, AGENTS.md.
-**Interfaces:** SSH deploy stage|prod VERSION; краткоживущий GITHUB_TOKEN с contents:read/packages:read по stdin.
+**Files:** репозиторий `tg-bot-achiever-deploy`: server/deploy-entrypoint.py, .github/workflows/deploy.yml, tests/, README.md; публичные PRODUCT_CONCEPT.md, README.md, AGENTS.md.
+**Interfaces:** SSH deploy stage|prod VERSION; секрет PRIVATE_RELEASE_READ_TOKEN с repo/read:packages по stdin.
 - [ ] Написать тесты проверки двух релизов, приватного манифеста, меток образа и очистки токена.
 - [ ] Реализовать проверку и скачивание по дайджесту; сохранить rollback и том.
 - [ ] Перенести подробные условия и исторические планы правил в приватную документацию, актуализировать процесс выпуска.
@@ -51,4 +51,4 @@
 
 ## Решения исполнения
 
-Работа в отдельных feature-ветках существующих каталогов: сохраняет текущие пользовательские изменения и видимость diff. Приватный модуль размещается в новом PRIVATE tg-bot-achiever-private (по уточнению пользователя). GitHub документирует GITHUB_TOKEN для GHCR; deploy job получает только contents:read/packages:read и передаёт токен через SSH stdin. Неизменяемый приватный выпуск публикуется из draft с уже приложенным манифестом; включение immutable releases обязательно до первого выпуска.
+Работа в отдельных feature-ветках существующих каталогов: сохраняет текущие пользовательские изменения и видимость diff. Приватные правила и образ размещаются в `tg-bot-achiever-private`; ручная выкладка остаётся в `tg-bot-achiever-deploy` (уточнение пользователя). GitHub документирует GITHUB_TOKEN для GHCR; deploy job получает только contents:read/packages:read и передаёт токен через SSH stdin. Неизменяемый приватный выпуск публикуется из draft с уже приложенным манифестом; включение immutable releases обязательно до первого выпуска.

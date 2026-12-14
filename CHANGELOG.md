@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/prafdin/tg-bot-achiever/compare/v0.12.0...v0.13.0) (2026-12-14)
+
+
+### Features
+
+* отделить публичное приложение от приватных правил ([#16](https://github.com/prafdin/tg-bot-achiever/issues/16)) ([73a515e](https://github.com/prafdin/tg-bot-achiever/commit/73a515ecee421cb4da4598c9adf9485306a2185c))
+
 ## [0.12.0](https://github.com/prafdin/tg-bot-achiever/compare/v0.11.1...v0.12.0) (2026-12-08)
 
 

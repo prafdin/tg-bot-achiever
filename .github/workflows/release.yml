@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       run_id:
-        description: Successful main build tested on stage
+        description: Successful public main check run
         required: true
         type: string
 
@@ -19,7 +19,6 @@ concurrency:
 permissions:
   actions: read
   contents: write
-  packages: write
 
 jobs:
   publish:
@@ -31,7 +30,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Promote tested image
+      - name: Publish tested source release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}

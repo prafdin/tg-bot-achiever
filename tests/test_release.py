@@ -9,7 +9,7 @@ REVISION = "a" * 40
 DIGEST = "sha256:" + "b" * 64
 
 
-def test_existing_github_release_receives_verified_image_manifest(tmp_path):
+def test_existing_github_release_receives_source_manifest_without_docker(tmp_path):
     binaries = tmp_path / "bin"
     binaries.mkdir()
     gh = binaries / "gh"
@@ -42,20 +42,7 @@ else:
     sys.exit('unexpected git call: ' + repr(args))
 """)
     docker = binaries / "docker"
-    docker.write_text("""#!/usr/bin/env python3
-import json, sys
-args = sys.argv[1:]
-if args[:3] == ['buildx', 'imagetools', 'inspect']:
-    print('Digest: sha256:' + 'b' * 64)
-elif args[:2] == ['image', 'inspect']:
-    print(json.dumps({'org.opencontainers.image.source': 'https://github.com/prafdin/tg-bot-achiever',
-                      'org.opencontainers.image.revision': 'a' * 40,
-                      'org.opencontainers.image.version': 'build-42'}))
-elif args[:1] in (['login'], ['pull']):
-    pass
-else:
-    sys.exit('unexpected docker call: ' + repr(args))
-""")
+    docker.write_text("#!/bin/sh\necho 'Public release must not call Docker' >&2\nexit 99\n")
     for binary in (gh, git, docker):
         binary.chmod(0o755)
 
@@ -70,5 +57,4 @@ else:
     assert result.returncode == 0, result.stderr
     assert json.loads(asset.read_text()) == {
         "version": "0.5.3", "run_id": "42", "revision": REVISION,
-        "image": f"ghcr.io/prafdin/tg-bot-achiever@{DIGEST}",
     }

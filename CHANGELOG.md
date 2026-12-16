@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/prafdin/tg-bot-achiever/compare/v0.13.1...v0.14.0) (2026-12-16)
+
+
+### Features
+
+* add Proebcoins rewards and participant balances ([#21](https://github.com/prafdin/tg-bot-achiever/issues/21)) ([c745875](https://github.com/prafdin/tg-bot-achiever/commit/c7458752d1c3ff011e03937e7a4804342157a057))
+
 ## [0.13.1](https://github.com/prafdin/tg-bot-achiever/compare/v0.13.0...v0.13.1) (2026-12-14)
 
 

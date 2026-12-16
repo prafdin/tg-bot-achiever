@@ -1,8 +1,11 @@
+from dataclasses import replace
+
 import sqlite3
 import time
 from datetime import date, timedelta
 from contextlib import closing, contextmanager
-from app.rules import AwardBatch, GroupAward, Observation, load_rules
+from app.rules import AwardBatch, AwardGrant, GroupAward, Observation, load_rules
+from app.coins import initialize as initialize_coins, credit_award, validate_reward
 
 
 class Store:
@@ -32,6 +35,18 @@ class Store:
                 );
             """)
             self.rules.initialize(db)
+            # Older versions keep group rewards in this table without an amount.
+            columns = {row[1] for row in db.execute('PRAGMA table_info(group_awards)')}
+            if 'reward_amount' not in columns:
+                db.execute('ALTER TABLE group_awards ADD COLUMN reward_amount INTEGER NOT NULL DEFAULT 1')
+            initialize_coins(db)
+            if not db.in_transaction:
+                db.execute('BEGIN IMMEDIATE')
+            self._credit_rule_awards(db)
+            for slug, day, amount, identity in db.execute(
+                'SELECT slug, day, reward_amount, user_id FROM group_awards JOIN group_award_members USING (slug)'
+            ).fetchall():
+                credit_award(db, self._group_grant(slug, identity, day, amount))
 
     @contextmanager
     def transaction(self):
@@ -90,18 +105,38 @@ class Store:
             if not db.execute('INSERT OR IGNORE INTO daily(day) VALUES (?)', (local_date,)).rowcount:
                 return 0
             awarded = self.rules.award_daily(db, local_date, time.time() if checked_at is None else checked_at)
+            self._credit_rule_awards(db)
             pending = db.execute('SELECT 1 FROM group_awards WHERE digest_day = ? AND digest_sent = 0',
                                  (local_date,)).fetchone()
             if not awarded and not pending:
                 db.execute('UPDATE daily SET sent = 1 WHERE day = ?', (local_date,))
             return awarded
 
+    def _credit_rule_awards(self, db):
+        for grant in self.rules.award_grants(db):
+            credit_award(db, grant)
+
+    @staticmethod
+    def _group_grant(slug, user_id, day, amount):
+        return AwardGrant(f'group:{slug}', user_id, slug, day, amount)
+
+    def coin_balance(self, user_id):
+        with self.transaction() as db:
+            return db.execute('SELECT COALESCE(sum(amount), 0) FROM coin_operations WHERE user_id = ?',
+                              (user_id,)).fetchone()[0]
+
     def profile_awards(self, user_id):
         current, history = self.rules.profile_awards(user_id)
         for group in self.group_awards_for_user(user_id):
-            award = {'name': group.name, 'path': group.path, 'day': group.day}
+            award = {'name': group.name, 'path': group.path, 'day': group.day,
+                     'grant_id': f'group:{group.slug}'}
             current.append(award)
             history.append(award)
+        with self.transaction() as db:
+            amounts = dict(db.execute(
+                "SELECT grant_id, amount FROM coin_operations WHERE user_id = ? AND kind = 'award'", (user_id,)))
+        for award in history:
+            award['reward_amount'] = amounts[award['grant_id']]
         return current, sorted(history, key=lambda a: a['day'], reverse=True)
 
     def achievement_discovered(self, slug):
@@ -124,8 +159,9 @@ class Store:
         group = self.group_award(slug)
         if group:
             return {'award_name': group.name, 'description': group.description,
-                    'criterion': 'Общая ачивка участников', **self.rules.group_image(slug)}
-        return self.rules.detail(slug)
+                    'criterion': 'Общая ачивка участников', 'reward_amount': group.reward_amount,
+                    **self.rules.group_image(slug)}
+        return {**self.rules.detail(slug), 'reward_amount': self.rules.reward_amount(slug)}
 
     def pending_digest(self):
         with self.transaction() as db:
@@ -133,37 +169,41 @@ class Store:
             if row is None:
                 return None
             day = row[0]
-            groups = self.rules.digest(db, day)
-            for slug, name in db.execute('SELECT slug, name FROM group_awards WHERE digest_day = ? AND digest_sent = 0 ORDER BY slug', (day,)):
+            groups = [replace(batch, reward_amount=self.rules.reward_amount(batch.path.rsplit('/', 1)[-1]))
+                      for batch in self.rules.digest(db, day)]
+            for slug, name, amount in db.execute('SELECT slug, name, reward_amount FROM group_awards WHERE digest_day = ? AND digest_sent = 0 ORDER BY slug', (day,)):
                 members = [uid for uid, in db.execute('SELECT user_id FROM group_award_members WHERE slug = ? ORDER BY user_id', (slug,))]
-                groups.append(AwardBatch(name, f'/achievements/{slug}', members))
+                groups.append(AwardBatch(name, f'/achievements/{slug}', members, reward_amount=amount))
             return day, groups
 
-    def apply_group_award(self, slug, name, description, user_ids, day):
+    def apply_group_award(self, slug, name, description, user_ids, day, *, reward_amount):
+        validate_reward(reward_amount)
         members = tuple(sorted(user_ids))
         with self.transaction() as db:
             db.execute("BEGIN IMMEDIATE")
             existing = self._group_award(db, slug)
             if existing:
-                if (existing.name, existing.description, existing.user_ids) != (name, description, members):
+                if (existing.name, existing.description, existing.user_ids, existing.reward_amount) != (name, description, members, reward_amount):
                     raise ValueError("Уже выданную групповую ачивку нельзя изменять")
                 return False
             sent = db.execute("SELECT sent FROM daily WHERE day = ?", (day,)).fetchone()
             digest_day = (date.fromisoformat(day) + timedelta(days=1)).isoformat() if sent and sent[0] else day
-            db.execute("INSERT INTO group_awards (slug, name, description, day, digest_day) VALUES (?, ?, ?, ?, ?)",
-                       (slug, name, description, day, digest_day))
+            db.execute("INSERT INTO group_awards (slug, name, description, day, digest_day, reward_amount) VALUES (?, ?, ?, ?, ?, ?)",
+                       (slug, name, description, day, digest_day, reward_amount))
             db.executemany("INSERT INTO group_award_members VALUES (?, ?)",
                            ((slug, user_id) for user_id in members))
+            for identity in members:
+                credit_award(db, self._group_grant(slug, identity, day, reward_amount))
             return True
 
     @staticmethod
     def _group_award(db, slug):
-        row = db.execute("SELECT slug, name, description, day FROM group_awards WHERE slug = ?", (slug,)).fetchone()
+        row = db.execute("SELECT slug, name, description, day, reward_amount FROM group_awards WHERE slug = ?", (slug,)).fetchone()
         if row is None:
             return None
         members = tuple(user_id for user_id, in db.execute(
             "SELECT user_id FROM group_award_members WHERE slug = ? ORDER BY user_id", (slug,)))
-        return GroupAward(*row, members)
+        return GroupAward(*row[:4], members, row[4])
 
     def group_award(self, slug):
         with self.transaction() as db:

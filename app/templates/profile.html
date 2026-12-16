@@ -20,6 +20,7 @@
 {% if identity is not none %}
     <nav><a href="/participants">Участники</a> · <a href="/achievements">Открытые ачивки</a>{% if not own_profile %} · <a href="/">Мой профиль</a>{% endif %}</nav>
     <h1>{{ "Мои ачивки" if own_profile else participant_name }}</h1>
+    <p><strong>Проебкоины: {{ coin_balance }}</strong></p>
     <section>
         <h2>Актуальные ачивки</h2>
         {% for award in current %}
@@ -29,7 +30,7 @@
         {% else %}<p>Пока нет ачивок.</p>{% endfor %}
         <h2>История</h2>
         {% for award in history %}
-        <p><time datetime="{{ award.day }}">{{ award.day }}</time> · Получена ачивка «<a href="{{ award.path }}">{{ award.name }}</a>»</p>
+        <p><time datetime="{{ award.day }}">{{ award.day }}</time> · Получена ачивка «<a href="{{ award.path }}">{{ award.name }}</a>» · +{{ award.reward_amount | coins }}</p>
         {% else %}<p>Награждений пока нет.</p>{% endfor %}
     </section>
     <section>

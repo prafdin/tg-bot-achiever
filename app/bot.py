@@ -7,6 +7,8 @@ from html import escape
 
 import httpx2 as httpx
 
+from app.coins import format_coins
+
 LOGGER = logging.getLogger(__name__)
 CONTENT_FIELDS = {
     "text", "animation", "audio", "document", "paid_media", "photo", "sticker",
@@ -116,7 +118,8 @@ async def digest_text(settings, telegram, day, groups):
     for group in groups:
         url = escape(settings.public_url + group.path)
         series = f" · {escape(group.series_position.label)}" if group.series_position else ""
-        headings.append(f'🏅 «<a href="{url}">{escape(group.name)}</a>»{series} · {day}')
+        reward = f" · +{format_coins(group.reward_amount)}" if group.reward_amount is not None else ""
+        headings.append(f'🏅 «<a href="{url}">{escape(group.name)}</a>»{reward}{series} · {day}')
 
     size = sum(len(heading) + 2 for heading in headings)
     names = {}

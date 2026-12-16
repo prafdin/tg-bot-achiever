@@ -21,11 +21,22 @@ class SeriesPosition:
 
 
 @dataclass(frozen=True)
+class AwardGrant:
+    grant_id: str
+    user_id: int
+    slug: str
+    day: str
+    reward_amount: int
+    subject: str = 'participant'
+
+
+@dataclass(frozen=True)
 class AwardBatch:
     name: str
     path: str
     user_ids: list[int]
     series_position: SeriesPosition | None = None
+    reward_amount: int | None = None
 
 
 @dataclass(frozen=True)
@@ -35,6 +46,7 @@ class GroupAward:
     description: str
     day: str
     user_ids: tuple[int, ...]
+    reward_amount: int
 
     @property
     def path(self):
@@ -58,6 +70,8 @@ class Observation:
 
 class Rules(Protocol):
     def initialize(self, db): ...
+    def award_grants(self, db): ...
+    def reward_amount(self, slug: str) -> int: ...
     def observe_message(self, db, event: Observation) -> bool: ...
     def observe_reaction(self, db, event: Observation) -> bool: ...
     def award_daily(self, db, day: str, checked_at: float) -> int: ...

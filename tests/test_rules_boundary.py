@@ -10,6 +10,8 @@ class TestRules:
     def __init__(self, store):
         self.events = []
         self.details = []
+    def award_grants(self, db):
+        return []
     def initialize(self, db):
         pass
     def observe_message(self, db, event):

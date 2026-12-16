@@ -21,6 +21,7 @@
     <img class="achievement-image" src="{{ image_url }}" width="{{ image_width }}" height="{{ image_height }}"
          alt="{{ image_alt }}" referrerpolicy="no-referrer">
     {% endif %}
+    <p>Награда: {{ reward_amount | coins }}</p>
     <p>{{ description }}</p>
     <p><strong>{{ criterion }}</strong></p>
     {% if holders %}

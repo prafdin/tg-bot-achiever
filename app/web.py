@@ -15,10 +15,13 @@ from starlette.responses import FileResponse, PlainTextResponse, RedirectRespons
 from starlette.routing import Route
 from starlette.templating import Jinja2Templates
 
+from app.coins import format_coins
+
 LOGGER = logging.getLogger(__name__)
 OAUTH_ERRORS = {"access_denied", "invalid_client", "invalid_grant", "invalid_request", "unauthorized_client"}
 def create_app(settings, store, lifespan=None):
     templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
+    templates.env.filters['coins'] = format_coins
     templates.env.globals.update(
         app_version=getattr(settings, "app_version", None),
         build_run_id=getattr(settings, "build_run_id", ""),
@@ -45,7 +48,7 @@ def create_app(settings, store, lifespan=None):
         if identity is not None:
             enabled = store.consent_enabled(identity)
             current, history = store.profile_awards(identity)
-            context.update(current=current, history=sorted(history, key=lambda item: item["day"], reverse=True),
+            context.update(coin_balance=store.coin_balance(identity), current=current, history=sorted(history, key=lambda item: item["day"], reverse=True),
                            enabled=enabled, paused=getattr(settings, "paused", False))
         if own_profile:
             context["csrf"] = request.session.setdefault("csrf", secrets.token_urlsafe(32))

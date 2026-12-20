@@ -55,6 +55,8 @@ def test_reply_passes_context_without_discarding_author_signal(tmp_path):
     assert not event.original_observed
     assert not event.other_consented
     assert not event.external_processing_allowed
+    assert not store.record_message(1, 10, 2, 12, is_reply=True, telegram_message=message)
+    assert len(store.rules.events) == 1
     store.set_consent(3, True, 1)
     store.record_message(1, 9, 3, 10)
     assert store.record_message(1, 11, 2, 13, is_reply=True, telegram_message=message)

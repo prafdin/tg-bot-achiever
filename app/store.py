@@ -75,7 +75,7 @@ class Store:
                 return False
             if not db.execute("INSERT OR IGNORE INTO observed_messages VALUES (?, ?, ?, ?)",
                               (chat_id, message_id, user_id, sent_at)).rowcount:
-                return is_reply
+                return False
             message = telegram_message or {}
             reply = message.get('reply_to_message') or {}
             original = db.execute("SELECT user_id FROM observed_messages WHERE chat_id = ? "

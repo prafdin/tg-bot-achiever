@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.1](https://github.com/prafdin/tg-bot-achiever/compare/v0.14.0...v0.14.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* treat reply deliveries like ordinary messages ([#23](https://github.com/prafdin/tg-bot-achiever/issues/23)) ([67b2608](https://github.com/prafdin/tg-bot-achiever/commit/67b26085c4ef22108772044613238193923e6268))
+
 ## [0.14.0](https://github.com/prafdin/tg-bot-achiever/compare/v0.13.1...v0.14.0) (2026-12-16)
 
 

@@ -66,6 +66,9 @@ class Observation:
     other_consented: bool = False
     original_user_id: int | None = None
     external_processing_allowed: bool = False
+    # Added reaction types only; removals do not produce observations.
+    reaction_count: int = 1
+    source_update_id: int | None = None
 
 
 class Rules(Protocol):

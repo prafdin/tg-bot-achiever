@@ -47,10 +47,13 @@ def handle_update(update, settings, store, observation_started_at):
     if reaction:
         actor = reaction.get("user")
         if (settings.paused or reaction["chat"]["id"] != settings.chat_id
-                or reaction["date"] <= observation_started_at or not actor or actor.get("is_bot")
-                or not any(item not in reaction["old_reaction"] for item in reaction["new_reaction"])):
+                or reaction["date"] <= observation_started_at or not actor or actor.get("is_bot")):
             return False
-        return store.record_reaction(settings.chat_id, reaction["message_id"], actor["id"], reaction["date"])
+        added = sum(item not in reaction["old_reaction"] for item in reaction["new_reaction"])
+        if not added:
+            return False
+        return store.record_reaction(settings.chat_id, reaction["message_id"], actor["id"], reaction["date"],
+                                     reaction_count=added, source_update_id=update.get("update_id"))
     message = update.get("message")
     if settings.paused or not message or message["chat"]["id"] != settings.chat_id:
         return False

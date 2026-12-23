@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.2](https://github.com/prafdin/tg-bot-achiever/compare/v0.15.1...v0.15.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* clarify versioning for private package updates ([e5d4271](https://github.com/prafdin/tg-bot-achiever/commit/e5d427153bbf1788aded447e88787f1dca0e05f1))
+
 ## [0.15.1](https://github.com/prafdin/tg-bot-achiever/compare/v0.15.0...v0.15.1) (2026-12-23)
 
 

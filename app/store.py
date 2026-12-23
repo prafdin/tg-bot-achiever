@@ -86,7 +86,8 @@ class Store:
                                 original is not None, self._consented(db, other_id, sent_at), other_id)
             return self.rules.observe_message(db, event)
 
-    def record_reaction(self, chat_id, message_id, reactor_id, reacted_at):
+    def record_reaction(self, chat_id, message_id, reactor_id, reacted_at, *,
+                        reaction_count=1, source_update_id=None):
         with self.transaction() as db:
             db.execute("BEGIN IMMEDIATE")
             if not self._consented(db, reactor_id, reacted_at):
@@ -96,7 +97,8 @@ class Store:
                                   (chat_id, message_id, reacted_at)).fetchone()
             other_id = original[0] if original else None
             event = Observation(chat_id, message_id, reactor_id, reacted_at, {}, False,
-                                original is not None, self._consented(db, other_id, reacted_at), other_id)
+                                original is not None, self._consented(db, other_id, reacted_at), other_id,
+                                reaction_count=reaction_count, source_update_id=source_update_id)
             return self.rules.observe_reaction(db, event)
 
     def award_daily(self, local_date, checked_at=None):

@@ -119,3 +119,25 @@ def test_reaction_context_tracks_other_consent_at_event_time(tmp_path):
     store.record_reaction(1, 1, 2, 5)
     assert not store.rules.events[-1].other_consented
     assert store.rules.events[-1].original_user_id == 3
+
+
+def test_reaction_update_passes_only_added_count_and_source_id(tmp_path):
+    from app.bot import handle_update
+    store = Store(tmp_path / 'db', rules_factory=TestRules)
+    store.set_consent(2, True, 1)
+    config = SimpleNamespace(chat_id=1, paused=False)
+    first = {'type': 'emoji', 'emoji': '👍'}
+    second = {'type': 'custom_emoji', 'custom_emoji_id': 'example'}
+    third = {'type': 'emoji', 'emoji': '👎'}
+    reaction = {'chat': {'id': 1}, 'message_id': 9, 'user': {'id': 2},
+                'date': 12, 'old_reaction': [first], 'new_reaction': [first, second, third]}
+    assert handle_update({'update_id': 70, 'message_reaction': reaction}, config, store, 10)
+    event = store.rules.events[-1]
+    assert event.reaction_count == 2
+    assert event.source_update_id == 70
+    assert event.message == {}
+    before = len(store.rules.events)
+    for new in ([first], []):
+        assert not handle_update({'update_id': 71, 'message_reaction': reaction | {'new_reaction': new}},
+                                 config, store, 10)
+    assert len(store.rules.events) == before

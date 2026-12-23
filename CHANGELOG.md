@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.1](https://github.com/prafdin/tg-bot-achiever/compare/v0.15.0...v0.15.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* omit duplicate achievement descriptions ([b9bd81c](https://github.com/prafdin/tg-bot-achiever/commit/b9bd81c54e28caa5708b05cb74883e4778ea1ebe))
+
 ## [0.15.0](https://github.com/prafdin/tg-bot-achiever/compare/v0.14.1...v0.15.0) (2026-12-23)
 
 

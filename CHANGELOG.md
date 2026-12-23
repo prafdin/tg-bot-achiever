@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/prafdin/tg-bot-achiever/compare/v0.14.1...v0.15.0) (2026-12-23)
+
+
+### Features
+
+* forward reaction observation metadata ([4b2d123](https://github.com/prafdin/tg-bot-achiever/commit/4b2d123c6fd885bae79e703bac21bb935015380c))
+
 ## [0.14.1](https://github.com/prafdin/tg-bot-achiever/compare/v0.14.0...v0.14.1) (2026-12-20)
 
 

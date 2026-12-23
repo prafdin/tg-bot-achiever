@@ -22,7 +22,9 @@
          alt="{{ image_alt }}" referrerpolicy="no-referrer">
     {% endif %}
     <p>Награда: {{ reward_amount | coins }}</p>
+    {% if description and description|trim and description|trim != criterion|trim %}
     <p>{{ description }}</p>
+    {% endif %}
     <p><strong>{{ criterion }}</strong></p>
     {% if holders %}
     <section>

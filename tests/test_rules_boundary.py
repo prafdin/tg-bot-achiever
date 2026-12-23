@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+import pytest
 from starlette.testclient import TestClient
 from app.store import Store
 from app.web import create_app
@@ -141,3 +142,36 @@ def test_reaction_update_passes_only_added_count_and_source_id(tmp_path):
         assert not handle_update({'update_id': 71, 'message_reaction': reaction | {'new_reaction': new}},
                                  config, store, 10)
     assert len(store.rules.events) == before
+
+
+@pytest.mark.parametrize('description', ['Sample condition', ' \nSample condition\t ',
+                                         'Different description', ''])
+def test_achievement_page_omits_duplicate_description_and_preserves_distinct_copy(tmp_path, description):
+    class VisibleRules(TestRules):
+        def achievement_discovered(self, slug):
+            return slug == 'example'
+        def achievement_holders(self, slug):
+            return []
+        def reward_amount(self, slug):
+            return 1
+        def detail(self, slug):
+            return {'award_name': 'Example', 'description': description, 'criterion': 'Sample condition'}
+
+    store = Store(tmp_path / 'db', rules_factory=VisibleRules)
+    settings = SimpleNamespace(allowed_ids={2}, public_url='https://example.test',
+                               session_secret='test', client_id='id', client_secret='secret')
+    app = create_app(settings, store)
+
+    class Telegram:
+        async def authorize_access_token(self, request):
+            return {'userinfo': {'id': 2}}
+
+    app.state.telegram = Telegram()
+    with TestClient(app, base_url=settings.public_url) as client:
+        client.get('/auth/callback')
+        page = client.get('/achievements/example')
+    assert page.status_code == 200
+    assert page.text.count('Sample condition') == 1
+    assert '<strong>Sample condition</strong>' in page.text
+    assert ('<p>Different description</p>' in page.text) == (description == 'Different description')
+    assert '<p></p>' not in page.text
